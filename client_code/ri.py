@@ -16,7 +16,7 @@ import anvil.server
 from anvil import alert, confirm
 from anvil.js import window
 
-from . import router, state
+from . import lifetime, router, state
 
 RI = window.RI
 UI = window.UI
@@ -103,6 +103,8 @@ def save_listing(data_json):
 
 def save_dataset(data_json):
     """The Lab's "Save description": Dialogs/SaveDataset. Returns the saved dataset's id (or None)."""
+    if not lifetime.gate("Saved data descriptions"):
+        return None
     from .Dialogs.SaveDataset import SaveDataset
     return alert(SaveDataset(data=json.loads(data_json)), buttons=[], role="app-dialog", dismissible=True) or None
 

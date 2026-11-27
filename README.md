@@ -89,6 +89,16 @@ time-series CV. Global forecasters and classical models: a rolling-origin backte
 Anomaly detectors: average precision against the label (only when there is one). Clustering: silhouette.
 Zero-shot models and the STL detector have nothing to tune and say so.
 
+## Lifetime access ($34)
+
+One $34 payment unlocks the paid extras for good (branch `lifetime-34`, not deployed yet).
+
+- **Free:** Everything stays free: describing your columns, the ranked models and the Python, saved listings, the Commons and forks, the Atlas, the Casebook and Leak Hunt.
+- **Paid:** **Saved data descriptions** (the Lab's "Save description"): `server_code/Notebook.py` `save_dataset` refuses without lifetime access; `client_code/ri.py` `save_dataset` shows the offer. Ones already saved can still be opened and deleted.
+- **Off until** the App Secret `stripe_secret_key` is set: until then the app looks and behaves exactly as before (no prices, no locks). Setup: `APP_MAKER/money/lifetime/STRIPE_SETUP.md`.
+- Buying: Profile -> "Lifetime access ($34)" (shown only once the gate is on). Admin -> Overview -> "Lifetime sales ($34)" lists purchases (capture, cancel, refund, give free).
+- Code: `server_code/Lifetime.py`, `client_code/lifetime.py`, `Dialogs/LifetimeOffer`, `Dialogs/LifetimeSales` (shared, from APP_MAKER/template-forms: don't edit here), `server_code/lifetime_config.py` (this app's free and paid lists), tables `lifetime_purchases` + `app_settings`.
+
 ## Setting it up in Anvil (once)
 
 1. In the Anvil editor: **Create app → Clone from GitHub**, and paste `https://github.com/arkulinskis/RoboIntern`.

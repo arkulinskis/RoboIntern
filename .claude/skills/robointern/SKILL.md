@@ -75,6 +75,7 @@ tools/                    check.py, assets.py, build_icons.py, make_icons.py, ui
 
 ## Recipes
 
+- **Lifetime ($34) paid feature:** client handler starts with `if not lifetime.gate("<feature>"): return` (`from ... import lifetime`); the server function checks `if not Lifetime.unlocked(me): return C.fail(Lifetime.LOCKED_MESSAGE)` (`from . import Lifetime`); add it to `PAID` in `server_code/lifetime_config.py`. Gate off (no `stripe_secret_key`) = everything free, so show prices or locks only when `lifetime.gate_on()`. README "Lifetime access ($34)".
 - **New page / server function / table**: as template-forms (server tests in tools/testing/test_server.py; public callables in `PUBLIC`; schema in anvil.yaml db_schema).
 - **Add a model:** an entry in `RI.MODELS` (ri-engine.js, Atlas data section: slug, short, family, tasks, lib, pip, power/interp/speed, minRows/maxRows, cat/miss/ivals/global/scale, tmpl, eq/obj TeX, prose, params, related). Its code: `tmpl: 'tab'` -> `EST` (reg/clf constructors, imp, flags); `'stat'` -> `FIT[slug]`; `'torch'` -> `NETS[slug]`. pip names in `req()`. Then the codegen test.
 - **Tuning:** search space in `SPACE`; `RI.tunable(spec, m)` decides.

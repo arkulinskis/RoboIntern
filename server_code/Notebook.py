@@ -10,6 +10,7 @@ import anvil.tables as tables
 
 from . import common as C
 from . import DemoData
+from . import Lifetime
 from . import Specs
 
 MAX_SNIPPETS = 500
@@ -82,6 +83,8 @@ def list_datasets():
 @anvil.server.callable(require_user=True)
 def save_dataset(dataset_id, name, spec):
     me = C.require_user()
+    if not Lifetime.unlocked(me):   # saved data descriptions = lifetime (free while the gate is off)
+        return C.fail(Lifetime.LOCKED_MESSAGE)
     name = C.text(name, 80)
     if len(name) < 2:
         return C.fail("Give the data description a name (at least 2 characters).")
