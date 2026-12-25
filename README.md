@@ -12,6 +12,15 @@ lookup dictionary with a code writer. Built on [Anvil](https://anvil.works).
 ## What it does
 
 **For everyone (no account needed):**
+- **Data X-ray** (Lab §1): drop a CSV. It is read inside the browser (never uploaded): types, blanks, copied rows,
+  repeats per customer, codes such as -999, decimal commas, and leaks measured from the values (each column alone
+  against the target). Every finding has a one-click fix that changes the Python.
+- **The machine** (Lab and landing): a 3D view of your own columns running into the chosen model. Tap a column to read
+  what the code does with it. A flat drawing stands in without WebGL.
+- **Run it now** (Lab §5): the code as one .zip, with made-up rows that match your columns if you like.
+- **Production pack** (Lab §6, and on a saved listing): guard.py, safe_predict.py, monitor.py, self_test.py and
+  RUNBOOK.md, written by the server for your columns. Lifetime access when payments are on (as are more than 5 saved
+  listings); everything is free while no Stripe key is set.
 - **The Lab** (`#lab`): paste a header row or a few rows (CSV, TSV, semicolons, a spreadsheet copy). Types and roles are
   guessed (date → time *t*, sales → target *y*, ids ignored, `store_id` → series *g* when forecasting). Each column gets
   a role (x feature, y target, t time, g series, ∅ ignore), a type, a ★ "key driver" highlight and, when forecasting, a
@@ -126,6 +135,9 @@ python -I tools/preview/devserver.py 8765        # the app on in-memory data: ht
 node tools/testing/codegen/cases.js OUT all      # every Casebook case × listed model (run.py runs them too)
 node tools/testing/codegen/gen.js OUT            # every model × task listing; then run them with a Python that has the ML libraries:
 python tools/testing/codegen/run.py OUT
+node tools/testing/codegen/xray.js OUT           # X-ray checks; with OUT also writes listings with their own (messy, made-up) data
+python tools/testing/codegen/run.py OUT --own    # runs those
+python tools/testing/codegen/pack.py OUT         # then runs the production pack on them
 python tools/deploy.py                           # dry run (needs PyYAML, so no -I)
 python tools/deploy.py --push "Message"          # deploy: commit + push to GitHub, Anvil pulls it
 ```

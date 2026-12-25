@@ -1494,3 +1494,19 @@ a.ui-card.nb-hunt { display: block; text-decoration: none; color: inherit !impor
 .pf-grid > .ui-card, .ui-card.pf-more { background: none; border: 0; border-top: 1px solid var(--c-line); border-radius: 0; padding: 22px 0; }
 .pf-grid { gap: 10px 56px; }
 .sn-get { margin: 0 0 12px; }
+.ui h2.lp-big, .ui .lp-head h2 { font-size: clamp(1.8rem, 3.6vw, 2.7rem); line-height: 1.1; }
+.lp-faq { margin-inline: 0; max-width: 860px; }
+.lp-faq details { background: none; border: 0; border-top: 1px solid var(--c-line); border-radius: 0; margin: 0; }
+.lp-list > a > * { min-width: 0; margin-block: 0; }
+.lp-list .anvil-role-lp-p { grid-column: auto; }
+@media (max-width: 860px) { .lp-machine { margin-top: -18px; } .lp-stage { height: 340px; } }
+@media (min-width: 721px) {   /* "known ahead" only takes a column in the table when a row uses it */
+  .lb-cols:not(:has(.lb-known:not(.off))) .lb-col { grid-template-columns: 34px minmax(0, 1fr) 140px auto 36px; }
+  .lb-cols:not(:has(.lb-known:not(.off))) .lb-known { display: none; }
+}
+.lb-pack .ui-row + p { margin-top: 10px; } .lb-run { margin-top: 20px; }
+.anvil-role-nb-start > div { gap: 0 32px; }
+.nb-sample { background: none; border-width: 1px 0 0; border-radius: 0; padding: 12px 0; }
+.ui .nb-empty { border: 0; background: none; padding: 4px 0; }
+.modal-footer > .btn, .anvil-alert-footer-button-panel button { font: 600 .95rem/1.2 var(--font-body); min-height: 42px; padding: 9px 18px; border-radius: 99px; border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-ink); cursor: pointer; }
+.modal-footer > .btn:last-child, .anvil-alert-footer-button-panel > :last-child button { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-brand-ink); }

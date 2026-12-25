@@ -199,7 +199,7 @@ class LeakHunt(LeakHuntTemplate):
     def share_button_click(self, **event_args):
         line = leakhunt.share_line(self.day, self.score, len(self.rounds))
         nav = window.navigator
-        phone = bool(window.matchMedia("(pointer: coarse)").matches)
+        phone = bool(getattr(window.matchMedia("(pointer: coarse)"), "matches", False))
         if phone and getattr(nav, "share", None):
             try:
                 nav.share({"text": line})

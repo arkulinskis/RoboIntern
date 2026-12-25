@@ -185,7 +185,7 @@
       var info = S1.querySelector('[data-info]'), sp = spec();
       if (!sp) { info.innerHTML = '<span>No columns yet.</span>'; S1.querySelector('[data-notation]').hidden = true; return; }
       info.innerHTML = '<span>' + UI.icon('check') + sp.columns.length + ' columns</span><span>delimiter: ' + esc(parsed.delim === '\t' ? 'tab' : parsed.delim) + '</span>' +
-        '<span>' + (parsed.rows ? parsed.rows + ' sample row' + (parsed.rows === 1 ? '' : 's') : 'header only: types guessed from names') + '</span>' +
+        '<span>' + (parsed.rows ? parsed.rows + ' sample row' + (parsed.rows === 1 ? '' : 's') : xr() ? 'types read from the file' : 'header only: types guessed from names') + '</span>' +
         '<label class="lb-known" style="visibility:visible">file <input type="text" data-file-name value="' + esc(sp.file) + '" style="min-height:28px;padding:2px 6px;width:150px;font:inherit"></label>' +
         (ctx.me ? '<button type="button" class="ui-btn sm ghost" data-save-ds>' + UI.icon('save') + 'Save description</button>' : '');
       var n = S1.querySelector('[data-notation]');

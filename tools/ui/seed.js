@@ -20,7 +20,7 @@
     type(inputs[0], 'Sam Rivera'); type(inputs[1], 'shots' + Date.now() + '@example.com'); type(inputs[2], 'Hb-' + Math.random().toString(36).slice(2) + '-Kq7');
     const tick = $('.au-card input[type=checkbox]'); if (tick && !tick.checked) tick.click();
     $$('.anvil-role-btn-block button').find((b) => /Create account/.test(b.textContent)).click();
-    await until(() => location.hash === '#home' && window.UI_READY, 'home', 60000);
+    await until(() => !location.hash.startsWith('#auth') && window.UI_READY && UI.me, 'signed in', 60000);
     const S = RI.SAMPLES, ids = [];   // two saved listings and a data description, made by the real engine
     for (const [i, slug, title] of [[0, 'lgbm', 'Bakery demand by store'], [1, 'logreg', 'Who leaves next month']]) {
       const s = S[i], p = RI.parse(s.text);
@@ -30,6 +30,8 @@
       if (!r || !r.snippet) throw new Error('save_snippet: ' + JSON.stringify(r)); ids.push(r.snippet.id);
       if (!i) await UI.api('save_dataset', null, 'Store sales', spec);
     }
+    window.UI_READY = false; location.hash = '#cases';   // leave the notebook, so that it draws again with the listings
+    await until(() => window.UI_READY, 'cases');
     window.SEED = { home: '#notebook', listing: '#snippet/' + ids[0] };
     return window.SEED;
   } catch (e) {

@@ -34,6 +34,7 @@ around them with an offset instead of whole files.
 - **Tests:** `tools/check.py` also runs `tools/testing/codegen/cases.js` (reads ri-engine.js). gen.js + run.py (codegen end to end) need an ML venv: see the guide.
 - Design kit facelift: eyebrows folded into headings, the hero glow removed, theorem boxes are hairline + tint (no 3px side stripe), 12px text floor. Cream paper + graph grid are the user's chosen identity (design-ok).
 - Leading spaces in form templates collapse: indented code in a template uses `&#160;`.
+- **2026-12-25 (New Dawn):** data X-ray (ri-xray.js), 3D machine (ri-nd.js, Components/Machine), production pack (server_code/ProdPack.py), Lifetime kit. The generated tables below are from before: rerun app_map.py after the merge.
 - **2026-11-20:** Leak check = `RI.leaks` (ri-engine.js) drawn by `drawLeaks` in ri-screens.js (§2); group-aware genTab (GROUPS/group_key). Read my results = Pages/Results + Items/Finding + `client_code/readout.py` (pure Python, parses the templates' print lines). Leak Hunt = Pages/LeakHunt + Items/HuntChip + `client_code/leakhunt.py` + `RI.py.huntCases` (ri-kit.js); cards on Landing and Notebook. Both pages are browser-only (no server calls except Add to notes).
 <!-- /NOTES -->
 

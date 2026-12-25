@@ -112,7 +112,7 @@ def room_for_listing():
         return False
     if r["left"] is None or r["left"] > 0:
         return True
-    lifetime.offer("More than %d saved listings" % r["free"])
+    lifetime.offer("Saving more than %d listings" % r["free"])
     return False
 
 

@@ -94,7 +94,7 @@ def _search(pattern, text):
 def parse(text):
     """The numbers in a listing's printout. Unknown lines are skipped; nothing raises."""
     t = (text or "").replace("\r\n", "\n").replace("\r", "\n")
-    m = {"found": 0, "importances": []}
+    m: dict = {"found": 0, "importances": []}
 
     def grab(key, pattern, group=1, conv=_f):
         hit = _search(pattern, t)

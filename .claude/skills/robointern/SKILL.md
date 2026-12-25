@@ -52,6 +52,8 @@ theme/assets/
                           casesFor), RI.parse, guessRoles, inferTask, cleanSpec, derive, problem, recommend, generate (code
                           templates genTab, genTabForecast, genStat, genTorch, genFM, genAnom, genAnomTS, genClus; SPACE = Optuna),
                           highlight, codeBlock/wireCode, notebook, notation, tex/mtext/whenTex, SAMPLES
+  ri-xray.js              RI.xray (read a CSV in the browser, findings, leaks from values), RI.makeRows, RI.zip, RI.saveBlob
+  ri-nd.js                RI.machine (3D on nd-stage.js + flat still), RI.journey (one column's story), RI.exampleMachine (landing)
   ri-screens.js           UI.page('lab' | 'atlas' | 'cases', ...): the three interactive screens, unchanged JS
   ri-kit.js               the UI.* shim the engine/screens use (api via RI_BRIDGE, toast/confirm via RI.host, go, ago, busy,
                           [data-go] clicks, UI.after -> router) + RI.py.* JSON helpers for Python
@@ -108,3 +110,6 @@ tools/                    check.py, assets.py, build_icons.py, make_icons.py, ui
 ## Privacy & Terms (legal kit)
 
 From `C:/Users/arkvi/Documents/CLAUDE/APP_MAKER/legal-kit` (`apps/robointern.json`): `python -I build.py robointern && python -I install.py robointern` there (writes theme/assets/legal-kit.js, client_code/legal.py, server_code/legal_server.py and the head_html tag), then `python tools/assets.py`. The `cdnjs_katex` provider is listed for this app. Sign-up keeps the tick box (Pages/Auth). Feedback = Prepsto only ("Submit feedback", code dqt9qx8). Consent is stored in `users.legal_version`, `legal_accepted_at`, `legal_source`. Continue with Google needs `use_google` + the Google service (anvil.yaml).
+- **Production pack** = `server_code/ProdPack.py` (templates GUARD, SAFE_*, MONITOR_*, SELF_TEST, RUNBOOK; callables `pack_preview` for anyone, `make_pack` signed in + `Lifetime.unlocked`). After a change run xray.js OUT, run.py OUT --own, pack.py OUT with a Python that has scikit-learn.
+- **How a file is read** travels in `spec.read` (sep, dec, enc, dayfirst, dedupe, na, money): cleaned by `RI.cleanRead` and `Specs.clean_read` (keep both the same). Values from a file are never stored or sent.
+- **Payments:** `server_code/lifetime_config.py` ($29); free listings = `Notebook.FREE_LISTINGS`, checked in save_snippet and fork_snippet, and in the browser by `ri.room_for_listing()`.

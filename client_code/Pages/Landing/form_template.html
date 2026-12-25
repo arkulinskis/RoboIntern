@@ -43,8 +43,8 @@
           <div>
             <p class="lp-example">What it says about the messy sample in the Lab</p>
             <ul class="lb-find">
-              <li class="is-bad"><b>exit_survey gives the answer away</b><span>Alone it sorts almost every row correctly. It was probably filled in after the customer had left.</span></li>
-              <li class="is-warn"><b>Exact copies of rows</b><span>The same row in training and in testing makes the score look better than it is.</span></li>
+              <li class="is-bad"><b>exit_survey: likely leak</b><span>Whether it is filled in or blank already separates the answers. It was written down after the customer had left.</span></li>
+              <li class="is-warn"><b>9 duplicate rows</b><span>The same row in training and in testing makes the score look better than it is.</span></li>
               <li class="is-warn"><b>customer_id repeats</b><span>One customer on both sides of the split is remembered, not predicted.</span></li>
             </ul>
           </div>

@@ -326,7 +326,7 @@
     var still = document.createElement('div'); still.className = 'nd-still rm-still'; still.setAttribute('aria-hidden', 'true'); host.insertBefore(still, host.firstChild);
     function drawStill() {   // lanes into the block and one line out; the labels line up beside it by CSS until the scene places them
       var n = Math.min(state.cols.length, 9), h = 300, p = '';
-      for (var i = 0; i < n; i++) { var c = state.cols[i], y = h / 2 + (i - (n - 1) / 2) * 30, off = c.role === 'ignore' || c.role === 'target'; p += '<path class="' + (off ? 'off' : '') + '" d="M190 ' + y + ' C 330 ' + y + ' 380 ' + (off ? y : h / 2) + ' ' + (off ? 430 : 520) + ' ' + (off ? y : h / 2) + '"/>'; }
+      for (var i = 0; i < n; i++) { var c = state.cols[i], y = h / 2 + (i - (n - 1) / 2) * 30, off = c.role === 'ignore' || c.role === 'target' || (c.role === 'group' && state.task !== 'forecast'); p += '<path class="' + (off ? 'off' : '') + '" d="M190 ' + y + ' C 330 ' + y + ' 380 ' + (off ? y : h / 2) + ' ' + (off ? 430 : 520) + ' ' + (off ? y : h / 2) + '"/>'; }
       still.innerHTML = '<svg viewBox="0 0 1000 ' + h + '" preserveAspectRatio="none">' + p + '<path class="out" d="M600 150 H 820"/></svg><i></i>';
       labels(state.cols.slice(0, n), state.cols.length - n, state);
     }
