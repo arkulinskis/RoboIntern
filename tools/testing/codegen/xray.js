@@ -34,6 +34,10 @@ const drop = (text, name) => { const l = text.trimEnd().split('\n'), h = l[0].sp
   assert.equal(lk.length, 1, JSON.stringify(lk)); assert.equal(lk[0].col, 'exit_survey'); assert.equal(lk[0].level, 'high');
   const f = RI.xray.findings(p, s), titles = f.map(x => x.title).join(' | ');
   for (const want of [/customer_id repeats/, /tenure_months holds -999/, /9 duplicate rows/, /written like money/]) assert.match(titles, want);
+  const rep = RI.xray.report(p, s, { '9 duplicate rows': true });
+  for (const want of [/^# Data report: churn\.csv/, /\| exit_survey \| categorical \| driver \| 75%/, /`exit_survey` \(likely\)/, /9 duplicate rows\*\* \(dealt with/, /\| customer_id \| id \| left out/]) assert.match(rep, want);
+  assert.ok(!/<b>|<code>|&#39;|undefined|NaN/.test(rep), rep);
+  if (out) fs.writeFileSync(path.join(out, 'report.md'), rep);
   s.read.na = ['-999']; s.read.dedupe = true;
   s.columns.forEach(c => { if (c.name === 'exit_survey') c.role = 'ignore'; if (c.name === 'customer_id') { c.role = 'group'; c.type = 'categorical'; } });
   write('messy__logreg', s, 'logreg', text, drop(text, 'churned'));

@@ -39,7 +39,7 @@
         grid += '<line class="gl" x1="' + p1[0] + '" y1="' + p1[1] + '" x2="' + p2[0] + '" y2="' + p2[1] + '"/>';
       });
     }
-    return '<svg viewBox="0 0 240 222" role="slider" aria-label="Priorities: drag between accuracy, interpretability and speed" data-simplex>' +
+    return '<svg viewBox="0 0 240 222" role="img" aria-label="Priorities: accuracy ' + Math.round(w.acc * 100) + '%, interpretability ' + Math.round(w.interp * 100) + '%, speed ' + Math.round(w.speed * 100) + '%. The buttons below change it too." data-simplex>' +
       '<polygon class="tri" points="' + [A, I, S].map(function (p) { return p.join(','); }).join(' ') + '"/>' + grid +
       '<text class="lbl" x="120" y="13" text-anchor="middle">accuracy</text>' +
       '<text class="lbl" x="6" y="215">interpretability</text><text class="lbl" x="234" y="215" text-anchor="end">speed</text>' +
@@ -130,7 +130,7 @@
         return;
       }
       var dq = st.dq || {}, all = RI.xray.findings(x, sp), list = all.filter(function (f) { return !dq[f.title]; });
-      box.innerHTML = '<div class="lb-xhead"><h3>' + esc(x.name) + '</h3><button type="button" class="ui-btn sm ghost" data-xclose>Remove</button></div>' +
+      box.innerHTML = '<div class="lb-xhead"><h3>' + esc(x.name) + '</h3><span class="lb-xacts"><button type="button" class="ui-btn sm" data-xreport>' + UI.icon('download') + '<span>Report</span></button><button type="button" class="ui-btn sm ghost" data-xclose>Remove</button></span></div>' +
         '<p class="lb-xfacts">' + RI.xray.fmt(x.rows) + ' rows, ' + x.columns.length + ' columns, read in ' + (x.ms < 950 ? Math.max(1, Math.round(x.ms)) + ' ms' : (x.ms / 1000).toFixed(1) + ' s') + (x.cut ? ' (the first 300 MB)' : '') + '</p>' +
         (list.length ? '<ul class="lb-find">' + list.map(function (f, i) {
           var fix = f.fix || '', btn = fix === 'group' ? ['Keep its rows together (g)', 'group'] : fix === 'ignore' ? ['Ignore it', 'ignore'] : fix === 'dayfirst' ? ['Read the day first', fix] : fix === 'dedupe' ? ['Drop the copies in the code', fix] : fix.indexOf('na:') === 0 ? ['Read it as missing', fix] : null;
@@ -301,7 +301,7 @@
           '<label class="ui-check"><input type="checkbox" data-missing' + (sp.missing ? ' checked' : '') + '><span>My data has missing values</span></label>' +
           '<label class="ui-check"><input type="checkbox" data-tune' + (sp.tune ? ' checked' : '') + '><span>Cross-validated tuning <span class="muted">(adds an Optuna search to the code)</span></span></label></div></div>' +
           '<div class="lb-simplex"><span class="lb-field-label">Priorities <span class="muted" style="font-weight:400">(drag the point)</span></span>' + simplexSvg(w) +
-          '<div class="w" data-w>' + RI.tex('\\mathbf w = (' + w.acc.toFixed(2) + ',\\ ' + w.interp.toFixed(2) + ',\\ ' + w.speed.toFixed(2) + ')', false) + '</div></div></div>';
+          '<div class="w" data-w>' + RI.tex('\\mathbf w = (' + w.acc.toFixed(2) + ',\\ ' + w.interp.toFixed(2) + ',\\ ' + w.speed.toFixed(2) + ')', false) + '</div><div class="lb-lean" role="group" aria-label="Lean towards"><button type="button" class="lb-chip" data-lean="acc">Accuracy</button><button type="button" class="lb-chip" data-lean="interp">Clarity</button><button type="button" class="lb-chip" data-lean="speed">Speed</button></div></div></div>';
     }
 
     function drawS4() {
@@ -380,6 +380,7 @@
     function getZip(withData) {
       var list = codeFiles(), sp = spec();
       if (withData) { var mk = RI.makeRows(sp); list.push({ name: sp.file, text: mk.data }); if (mk.fresh) list.push({ name: 'new.csv', text: mk.fresh }); list.push({ name: 'READ ME FIRST.txt', text: sp.file + (mk.fresh ? ' and new.csv hold' : ' holds') + ' MADE-UP rows, so you can see the code run. Any pattern in them is invented.\nReplace ' + (mk.fresh ? 'them' : 'it') + ' with your own file before you believe a score.\n\npip install -r requirements.txt\npython train.py\npython predict.py' + (mk.fresh ? ' new.csv' : '') + '\n' }); }
+      if (xr() && !withData) list.push({ name: 'DATA_REPORT.md', text: RI.xray.report(xr(), sp, st.dq) });
       RI.saveBlob(slugOf(titleNow()) + (withData ? '-with-made-up-data' : '') + '.zip', RI.zip(list));
       UI.toast(withData ? 'Downloaded: unzip it and run train.py' : 'Downloaded. Put it next to ' + sp.file, 'ok');
     }
@@ -464,6 +465,7 @@
         drawAll(); return;
       }
       if (e.target.closest('[data-messy]')) { var mb = new Blob([RI.xray.messy()], { type: 'text/csv' }); mb.name = 'customers-example.csv'; openFile(mb); return; }
+      if (e.target.closest('[data-xreport]')) { RI.saveBlob(slugOf(xr().name.replace(/\.\w+$/, '')) + '-data-report.md', new Blob([RI.xray.report(xr(), spec(), st.dq)], { type: 'text/markdown' })); UI.toast('Report saved: names, counts and findings, no rows', 'ok'); return; }
       if (e.target.closest('[data-xclose]')) { RI.xray.current = null; st.xray = null; drawAll(); return; }
       if ((t = e.target.closest('[data-dq]'))) { dqFix(t.getAttribute('data-dq'), t.getAttribute('data-dq-col')); return; }
       if ((t = e.target.closest('[data-dq-ok]'))) { st.dq = st.dq || {}; st.dq[t.getAttribute('data-dq-ok')] = true; save(); drawXray(); return; }
@@ -512,12 +514,17 @@
     function setW(ev) {
       var svg = view.querySelector('[data-simplex]');
       if (!svg) return;
-      spec().weights = weightsFromPoint(svg, ev);
+      spec().weights = ev.weights || weightsFromPoint(svg, ev);
       var w = spec().weights;
       svg.outerHTML = simplexSvg(w);
       view.querySelector('[data-w]').innerHTML = RI.tex('\\mathbf w = (' + w.acc.toFixed(2) + ',\\ ' + w.interp.toFixed(2) + ',\\ ' + w.speed.toFixed(2) + ')', false);
       compute(); save(); drawS4(); drawS5(); drawS6(); drawMachine();
     }
+    view.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-lean]'); if (!b) return;
+      var k = b.getAttribute('data-lean'), v = { acc: 0.2, interp: 0.2, speed: 0.2 }; v[k] = 0.6;
+      setW({ weights: v });
+    });
     view.addEventListener('pointerdown', function (e) { if (e.target.closest('[data-simplex]')) { dragging = true; setW(e); e.preventDefault(); } });
     var onMove = function (e) { if (dragging) setW(e); };
     var onUp = function () { dragging = false; };

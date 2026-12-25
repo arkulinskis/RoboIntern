@@ -3,6 +3,7 @@
         blanks, distinct values, range, a small histogram), duplicate rows, and a sample of up to 6,000 rows kept in memory
      RI.xray.spec(profile, weights) -> a data description for the Lab (types, roles, frequency, row bucket, how to read it)
      RI.xray.signals(profile, spec) -> {column: {score 0..1, text}}: how well that ONE column predicts y on rows it hasn't seen
+     RI.xray.report(profile, spec, aside) -> a Markdown page (names, counts, findings; no rows)
      RI.xray.leaks(profile, spec)   -> extra lines for the Leak check, found from the values (same shape as RI.leaks)
      RI.xray.findings(profile, spec)-> [{level, title, text, fix, col}]: duplicates, blanks, odd marks, repeats, gaps, balance
      RI.xray.messy()                -> a made-up churn file with five planted problems (the "try a messy one" button)
@@ -473,5 +474,24 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   };
 
-  RI.xray = { read: read, spec: toSpec, signals: signals, leaks: leaks, findings: findings, spark: spark, messy: messy, freq: guessFreq, current: null, fmt: fmt, pct: pct };
+  /* The X-ray as a Markdown page to hand to someone: column names, counts and findings, never the rows. */
+  function report(p, spec, aside) {
+    var sg = signals(p, spec), t = targetOf(p, spec), role = {}, names = { target: 'target', time: 'time', group: 'group', ignore: 'left out', feature: 'driver' };
+    spec.columns.forEach(function (c) { role[c.name] = c; });
+    function cell(v) { return String(v).replace(/\|/g, '\\|').replace(/\s+/g, ' '); }
+    function plain(h) { return h.replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
+    var out = ['# Data report: ' + p.name, '', fmt(p.rows) + ' rows, ' + p.columns.length + ' columns.' + (t ? ' Target: `' + t.name + '`.' : '') + ' Read by RoboIntern inside the browser; the rows were not sent anywhere and are not in this report.' + (p.cut ? ' Only the first 300 MB were read.' : ''), '',
+      '## Columns', '', '| Column | Type | Role | Blank | Different values | Alone against the target |', '|---|---|---|---|---|---|'];
+    p.columns.forEach(function (c) {
+      var r = role[c.name], s = r && r.role === 'feature' && sg[c.name];
+      out.push('| ' + [cell(c.name), r ? r.type : c.type, r ? names[r.role] : 'removed', c.blank ? pct(c.blank / p.rows) : '', c.many ? 'very many' : fmt(c.distinct), s ? s.text.replace(/ alone$/, '') : ''].join(' | ') + ' |');
+    });
+    out.push('', '"Alone against the target" is measured on rows that were held back. AUC 0.50 and R² 0 mean no better than guessing. Near-perfect means: check that the column is known before the outcome.', '');
+    var lk = leaks(p, spec), f = findings(p, spec), done = aside || {};
+    out.push('## Possible leaks', ''); lk.forEach(function (x) { out.push('- `' + x.col + '` (' + (x.level === 'high' ? 'likely' : 'check') + '): ' + plain(x.why)); }); if (!lk.length) out.push('None measured in the values among the columns in use.');
+    out.push('', '## Findings in the file', ''); f.forEach(function (x) { out.push('- **' + x.title + '**' + (done[x.title] ? ' (dealt with or set aside)' : '') + ': ' + x.text); }); if (!f.length) out.push('Nothing odd.');
+    return out.join('\n') + '\n';
+  }
+
+  RI.xray = { report: report, read: read, spec: toSpec, signals: signals, leaks: leaks, findings: findings, spark: spark, messy: messy, freq: guessFreq, current: null, fmt: fmt, pct: pct };
 })();

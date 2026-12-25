@@ -3495,13 +3495,13 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     active = active || 'train';
     var name = RI.FILES.filter(function (f) { return f[0] === active; })[0][1];
     var body = active === 'requirements' ? esc(files[active] || '').split('\n').map(function (l) { return '<span class="l">' + (l || ' ') + '</span>'; }).join('') : RI.highlight(files[active] || '');
-    return '<div class="ri-code" data-code><div class="ri-code-bar" role="tablist">' + RI.FILES.map(function (f) {
-      return '<button type="button" class="ri-file' + (f[0] === active ? ' on' : '') + '" data-file="' + f[0] + '">' + f[1] + '</button>';
+    return '<div class="ri-code" data-code><div class="ri-code-bar" role="group" aria-label="Files and downloads">' + RI.FILES.map(function (f) {
+      return '<button type="button" class="ri-file' + (f[0] === active ? ' on' : '') + '" aria-pressed="' + (f[0] === active) + '" data-file="' + f[0] + '">' + f[1] + '</button>';
     }).join('') + '<span class="ui-spacer"></span>' + (extraButtons || '') +
       '<button type="button" class="ui-btn sm ghost" data-copy title="Copy ' + name + '">' + UI.icon('copy') + '<span>Copy</span></button>' +
       '<button type="button" class="ui-btn sm ghost" data-download title="Download ' + name + '">' + UI.icon('download') + '<span>' + (active === 'requirements' ? '.txt' : '.py') + '</span></button>' +
       '<button type="button" class="ui-btn sm ghost" data-ipynb title="Download all three files as one Jupyter notebook">' + UI.icon('notebook') + '<span>.ipynb</span></button></div>' +
-      '<pre aria-label="' + esc(name) + '">' + body + '</pre></div>';
+      '<pre tabindex="0" aria-label="' + esc(name) + '">' + body + '</pre></div>';
   };
   RI.copy = function (text) {
     var done = function () { UI.toast('Copied to the clipboard', 'ok'); };
