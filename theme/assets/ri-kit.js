@@ -196,7 +196,7 @@
       var s = RI.SAMPLES.filter(function (x) { return x.key === key; })[0];
       var p = RI.parse(s.text);
       p.columns.forEach(function (c) { if (s.tweak) s.tweak(c); });
-      UI.store.set('lab-load', { text: s.text, spec: { columns: p.columns, task: s.task, freq: s.freq, horizon: s.horizon, rows: s.rows, intervals: s.intervals, weights: { acc: 0.5, interp: 0.25, speed: 0.25 }, file: s.key + '.csv', missing: false } });
+      UI.store.set('lab-load', { text: s.text, spec: { columns: p.columns, task: s.task, freq: s.freq, horizon: s.horizon, rows: s.rows, intervals: s.intervals, weights: { acc: 0.5, interp: 0.25, speed: 0.25 }, file: s.key + '.csv', missing: false, read: p.delim === ';' ? { sep: ';' } : null } });
     },
     /* A code listing with its file tabs, copy / download / .ipynb buttons (RI.codeBlock + RI.wireCode). */
     codeBlock: function (el, filesJson, active, metaJson, canEdit, onEdit) {

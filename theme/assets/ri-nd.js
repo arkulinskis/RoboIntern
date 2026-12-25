@@ -310,7 +310,7 @@
         return '<button type="button" class="rm-label is-' + c.role + (c.leak ? ' leak' : '') + (c.name === sel ? ' on' : '') + '" data-rm="' + esc(a.name) + '" aria-pressed="' + (c.name === sel) + '"><i>' + (GLYPH[c.role] || 'x') + '</i><span>' + esc(a.name) + '</span>' + (c.key ? '<b>★</b>' : '') + '</button>';
       }).join('');
       model.textContent = st.model; outEl.textContent = st.task === 'cluster' ? 'cluster' : st.task === 'anomaly' ? 'how unusual' : (st.target || 'y') + ', predicted';
-      more.textContent = extra > 0 ? 'and ' + extra + ' more columns' : '';
+      more.textContent = extra > 0 ? 'and ' + extra + (extra === 1 ? ' more column' : ' more columns') : '';
     }
     labels.place = function (ps) {
       var narrow = host.clientWidth < 600;
@@ -322,10 +322,19 @@
     labels.out = function (x, y) { x = Math.min(x, host.clientWidth - outEl.offsetWidth / 2 - 6); outEl.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%,0)'; };
     function choose(n) { sel = n; Array.prototype.forEach.call(list.children, function (b) { var on = b.getAttribute('data-rm') === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); if (inner) { inner.select(n); if (handle) handle.redraw(); } }
     list.addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (b) { choose(b.getAttribute('data-rm')); if (opt.onPick) opt.onPick(sel); } });
+    host.classList.add('nd-stage');
+    var still = document.createElement('div'); still.className = 'nd-still rm-still'; still.setAttribute('aria-hidden', 'true'); host.insertBefore(still, host.firstChild);
+    function drawStill() {   // lanes into the block and one line out; the labels line up beside it by CSS until the scene places them
+      var n = Math.min(state.cols.length, 9), h = 300, p = '';
+      for (var i = 0; i < n; i++) { var c = state.cols[i], y = h / 2 + (i - (n - 1) / 2) * 30, off = c.role === 'ignore' || c.role === 'target'; p += '<path class="' + (off ? 'off' : '') + '" d="M190 ' + y + ' C 330 ' + y + ' 380 ' + (off ? y : h / 2) + ' ' + (off ? 430 : 520) + ' ' + (off ? y : h / 2) + '"/>'; }
+      still.innerHTML = '<svg viewBox="0 0 1000 ' + h + '" preserveAspectRatio="none">' + p + '<path class="out" d="M600 150 H 820"/></svg><i></i>';
+      labels(state.cols.slice(0, n), state.cols.length - n, state);
+    }
+    drawStill();
     if (window.ND) handle = ND.stage(host, { fov: 30, camera: [0, 8, 14], look: [0, 0, 0], build: function (ctx) {
       inner = build(ctx, function () { return state; }, function (n) { choose(n); if (opt.onPick) opt.onPick(n); }, labels);
       inner.poke = function () { if (handle) handle.redraw(); }; inner.select(sel); return inner; } });
-    return { update: function (s) { state = s; if (inner) { inner.redraw(); if (handle) handle.redraw(); } }, select: choose, dispose: function () { if (handle) handle.dispose(); box.remove(); } };
+    return { update: function (s) { state = s; if (!inner) drawStill(); if (inner) { inner.redraw(); if (handle) handle.redraw(); } }, select: choose, dispose: function () { if (handle) handle.dispose(); box.remove(); still.remove(); } };
   };
 
   /* The labelled example on the landing page (and in an empty Lab): made-up shop data, real recommender, real code. */
@@ -333,5 +342,17 @@
     return RI.cleanSpec({ task: 'binary', rows: 's', file: 'customers.csv', weights: { acc: 0.6, interp: 0.2, speed: 0.2 }, columns: [
       { name: 'customer_id', type: 'categorical', role: 'group' }, { name: 'plan', type: 'categorical', role: 'feature', key: true }, { name: 'monthly_spend', type: 'numeric', role: 'feature' },
       { name: 'support_tickets', type: 'numeric', role: 'feature', key: true }, { name: 'uses_app', type: 'boolean', role: 'feature' }, { name: 'exit_survey', type: 'categorical', role: 'ignore' }, { name: 'churned', type: 'boolean', role: 'target' }] });
+  };
+
+  /* The landing page's machine: the example in host, the words about the picked column in words. Returns {destroy}. */
+  RI.exampleMachine = function (host, words) {
+    var sp = RI.exampleSpec(), files = RI.generate(sp, 'lgbm'), m;
+    function say(n) {
+      var j = RI.journey(sp, 'lgbm', files, n, null);
+      words.innerHTML = '<h3><code>' + esc(j.title) + '</code></h3>' + j.steps.map(function (x) { return '<p>' + x + '</p>'; }).join('');
+    }
+    m = RI.machine(host, RI.machineState(sp, 'lgbm', files, null), { onPick: say });
+    m.select('support_tickets'); say('support_tickets');
+    return { destroy: function () { m.dispose(); } };
   };
 })();

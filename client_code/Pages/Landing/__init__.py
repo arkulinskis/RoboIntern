@@ -1,7 +1,7 @@
 from anvil import *
 
 from ._anvil_designer import LandingTemplate
-from ... import ri, state
+from ... import lifetime, ri, state
 
 # The app's video on the Addanapp YouTube channel (APP_MAKER/youtube/manifest.json), shown in the Watch section.
 YT_VIDEO = "-ZsVXlSr6tI"
@@ -9,12 +9,11 @@ YT_VIDEO = "-ZsVXlSr6tI"
 YT_HOWTO = "A9SxOUTCdcU"
 SHOWCASE = ["safety-stock", "plant-energy"]  # the two Casebook cases worked out on the page
 STRIP = ["lgbm", "arima", "gp"]              # the three typeset models
-HERO_EQ = r"\hat y_{T+h} = f\big(y_{\le T},\ \mathbf x^{\text{known}}_{\le T+h}\big)"
 
 
 class Landing(LandingTemplate):
-    """#landing (also "About" for members): the promise with the hero "Figure 1" (columns -> ranking -> code), the
-    Watch section (the YouTube video), how it works, what's inside, the Casebook teaser (industries + two worked
+    """#landing (also "About" for members): the promise over the 3D machine (Components/Machine, a labelled example),
+    how it works, the data X-ray, the production pack, what's inside, the Watch section (the YouTube videos), the Casebook teaser (industries + two worked
     cases), three typeset models, questions. Static copy lives in the template; numbers come from the engine."""
 
     def __init__(self, args=(), **properties):
@@ -35,7 +34,13 @@ class Landing(LandingTemplate):
             "triage, outliers, metric watch and segmentation. What changes from case to case is the columns, above all "
             "the outside signals you join to your history." % (n["cases"], n["industries"], n["shapes"]))
         self.all_models.text = "All %d models" % n["models"]
-        self.hero_eq.tex = HERO_EQ
+        gate = lifetime.gate_on()   # the price is only named when payments are on
+        self.pack_line.text = ("Part of lifetime access: $%d once, no subscription." % lifetime.status()["price"] if gate else
+                               "Get it at the end of the Lab, with a free account.")
+        self.faq_free.text = (
+            "The Atlas, the Lab, the X-ray and the code are free without an account. A free account adds your notebook "
+            "and the Commons." + (" Lifetime access is $%d once: it adds the production pack and as many saved listings "
+                                  "as you like." % lifetime.status()["price"] if gate else ""))
         self.industry_panel.items = m["industries"]
         self.case_panel.items = [ri.js("caseTeaser", c) for c in SHOWCASE]
         self.math_panel.items = [dict(m["models"][s], eq=ri.eq(s)) for s in STRIP]

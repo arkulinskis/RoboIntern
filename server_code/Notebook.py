@@ -10,10 +10,28 @@ import anvil.tables as tables
 
 from . import common as C
 from . import DemoData
+from . import Lifetime
 from . import Specs
 
 MAX_SNIPPETS = 500
 MAX_DATASETS = 200
+FREE_LISTINGS = 5  # saved listings without lifetime access (only while payments are on; accounts from before keep all)
+
+
+def _full(me):
+    """The error text when a free notebook is full, or None. Always None while the payment gate is off."""
+    if Lifetime.unlocked(me, was_free=True) or len(app_tables.snippets.search(owner=me)) < FREE_LISTINGS:
+        return None
+    return "A free notebook holds %d listings. Delete one, or get lifetime access for as many as you like." % FREE_LISTINGS
+
+
+@anvil.server.callable(require_user=True)
+def listing_room():
+    """{"free": 5, "left": n}: how many listings still fit (left = None: no limit)."""
+    me = C.require_user()
+    if Lifetime.unlocked(me, was_free=True):
+        return C.ok(free=FREE_LISTINGS, left=None)
+    return C.ok(free=FREE_LISTINGS, left=max(0, FREE_LISTINGS - len(app_tables.snippets.search(owner=me))))
 
 
 def snippet_meta(r, me):
@@ -167,6 +185,9 @@ def save_snippet(snippet_id, data):
         ch["is_public"] = bool(data.get("is_public"))
     ch["updated"] = C.now()
     if r is None:
+        full = _full(me)
+        if full:
+            return C.fail(full)
         if len(app_tables.snippets.search(owner=me)) >= MAX_SNIPPETS:
             return C.fail("Your notebook holds %d listings already. Delete a few first." % MAX_SNIPPETS)
         if C.rate_limited("save_snippet", 60, 3600):
@@ -200,6 +221,9 @@ def fork_snippet(snippet_id):
     src = C.row_by_id(app_tables.snippets, snippet_id)
     if src is None or (not src["is_public"] and src["owner"] != me):
         return C.fail("That listing isn't available to copy.")
+    full = _full(me)
+    if full:
+        return C.fail(full)
     if len(app_tables.snippets.search(owner=me)) >= MAX_SNIPPETS:
         return C.fail("Your notebook holds %d listings already. Delete a few first." % MAX_SNIPPETS)
     if C.rate_limited("fork_snippet", 40, 3600):

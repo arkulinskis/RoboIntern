@@ -196,6 +196,26 @@ class Snippet(SnippetTemplate):
             s = self.s
             self.persist({"files": ri.js("generate", json.dumps(s["spec"]), s["model"], s["title"])}, "Regenerated")
 
+    @handle("zip_button", "click")
+    def zip_button_click(self, **event_args):
+        ri.save_zip(self.s["title"], self.files)
+
+    @handle("pack_button", "click")
+    def pack_button_click(self, **event_args):
+        """The listing's own files (with your edits) and the production pack written for its columns."""
+        if not state.me():
+            router.remember_after(window.location.hash)
+            state.toast("Sign in to get the production pack")
+            router.go("auth", "signup")
+            return
+        self.pack_button.enabled = False
+        try:
+            text = ri.make_pack(json.dumps(self.s["spec"]), self.s["model"], self.s["title"])
+        finally:
+            self.pack_button.enabled = True
+        if text:
+            ri.save_zip(self.s["title"] + " production pack", self.files, json.loads(text))
+
     @handle("lab_button", "click")
     def lab_button_click(self, **event_args):
         state.store_set("lab-load", {"spec": self.s["spec"], "model": self.s["model"]})
@@ -207,6 +227,8 @@ class Snippet(SnippetTemplate):
             router.remember_after(window.location.hash)
             state.toast("Sign in to fork listings into your notebook")
             router.go("auth", "signup")
+            return
+        if not ri.room_for_listing():
             return
         self.fork_button.enabled = False
         try:

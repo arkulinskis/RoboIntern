@@ -243,6 +243,41 @@ as_user(ana)
 ok(call("delete_snippet", sid))
 assert call("get_notebook")["snippets"] == []
 
+# ---------------------------------------------------------------------------------- production pack, listing limit, CSV reading options
+import ast
+PSPEC = {"task": "binary", "rows": "s", "file": "customers.csv", "read": {"sep": ";", "dec": ",", "enc": "cp1252", "dayfirst": True, "evil": "x", "na": ["-999", 3]},
+         "columns": [{"name": "plan", "type": "categorical", "role": "feature"}, {"name": "spend", "type": "numeric", "role": "feature"}, {"name": 'od"d\nname', "type": "numeric", "role": "feature"},
+                     {"name": "churned", "type": "boolean", "role": "target"}]}
+read = M["Specs"].clean_spec(PSPEC)["read"]
+assert read["sep"] == ";" and read["dec"] == "," and "evil" not in read, read
+as_user(None)
+prev = call("pack_preview", PSPEC, "lgbm")
+assert prev["checks"] and not prev["gate"], prev
+assert denied("make_pack", PSPEC, "lgbm", "T") and denied("listing_room")
+as_user(ana)
+pack = ok(call("make_pack", PSPEC, "lgbm", "Churn"))["files"]
+assert {"guard.py", "safe_predict.py", "monitor.py", "self_test.py", "RUNBOOK.md"} <= set(pack), list(pack)
+for n, text in pack.items():
+    if n.endswith(".py"):
+        ast.parse(text)
+bad(call("make_pack", {"columns": []}, "lgbm", "Empty"))
+LT = M["Lifetime"]
+assert LT.unlocked(ana) and call("listing_room")["left"] is None, "no limit while payments are off"
+was = LT.gate_on, LT.unlocked
+try:
+    LT.gate_on = lambda *a, **k: True
+    LT.unlocked = lambda *a, **k: False
+    bad(call("make_pack", PSPEC, "lgbm", "Churn"), "locked without lifetime access")
+    data = {"title": "One more", "model": "lgbm", "task": "binary", "spec": PSPEC, "files": {"train": "a", "predict": "b", "requirements": "c"}}
+    made = [ok(call("save_snippet", None, data))["snippet"]["id"] for _ in range(call("listing_room")["left"])]
+    assert len(made) == 5 and call("listing_room")["left"] == 0
+    bad(call("save_snippet", None, data), "the sixth listing asks for lifetime access")
+    ok(call("save_snippet", made[0], {"starred": True}), "existing listings stay editable")
+    for i in made:
+        ok(call("delete_snippet", i))
+finally:
+    LT.gate_on, LT.unlocked = was
+
 # ---------------------------------------------------------------------------------- Privacy & Terms
 if "legal_server" in M:
     as_user(ana)
@@ -253,7 +288,8 @@ if "legal_server" in M:
 
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
-PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "list_commons", "get_snippet", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm"}
+PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "list_commons", "get_snippet", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm",
+          "pack_preview"}  # pack_preview: a list of checks for the caller's own column names, nothing stored
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

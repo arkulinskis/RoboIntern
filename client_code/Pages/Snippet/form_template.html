@@ -55,6 +55,10 @@
             </div>
             <div class="ui-card">
               <h3 class="sn-side-h">How to run it</h3>
+              <div class="ui-row sn-get">
+                <anvil-component type="Button" name="zip_button" prop:text="Download all (.zip)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
+                <anvil-component type="Button" name="pack_button" prop:text="With the production pack" prop:role='["btn", "btn-sm", "ic-shield"]'></anvil-component>
+              </div>
               <ol class="small sn-run">
                 <li>Save the three files in one folder, next to <code><anvil-component type="Label" name="data_file" prop:role='["inline"]'></anvil-component></code>.</li>
                 <li><code>pip install -r requirements.txt</code></li>

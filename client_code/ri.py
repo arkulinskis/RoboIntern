@@ -16,7 +16,7 @@ import anvil.server
 from anvil import alert, confirm
 from anvil.js import window
 
-from . import router, state
+from . import lifetime, router, state
 
 RI = window.RI
 UI = window.UI
@@ -92,6 +92,8 @@ def _go(target):
 
 def save_listing(data_json):
     """The Lab's "Save to notebook": Dialogs/SaveListing saves it; then offer to open the listing."""
+    if not room_for_listing():
+        return None
     from .Dialogs.SaveListing import SaveListing
     snippet_id = alert(SaveListing(data=json.loads(data_json)), buttons=[], role="app-dialog", dismissible=True)
     if snippet_id:
@@ -99,6 +101,37 @@ def save_listing(data_json):
                    buttons=[("Stay here", False), ("Open listing", True)], role="app-dialog"):
             router.go("snippet", snippet_id)
     return snippet_id or None
+
+
+def room_for_listing():
+    """False (after showing the offer) when a free notebook is full. The server checks the same in save_snippet."""
+    if not lifetime.gate_on() or lifetime.unlocked(was_free=True):
+        return True
+    r = state.call("listing_room")
+    if r is None:
+        return False
+    if r["left"] is None or r["left"] > 0:
+        return True
+    lifetime.offer("More than %d saved listings" % r["free"])
+    return False
+
+
+def make_pack(spec_json, model_slug, title):
+    """The Lab's and a listing's "Get my pack": the offer if it is locked, else {file name: text} as JSON (or None)."""
+    if not lifetime.gate("Production pack"):
+        return None
+    r = state.call("make_pack", json.loads(spec_json), model_slug, title)
+    return json.dumps(r["files"]) if r else None
+
+
+def save_zip(title, files, extra=None):
+    """Download a listing as one .zip: its files ({"train": text, ...}) and more ({file name: text})."""
+    names = {"train": "train.py", "predict": "predict.py", "requirements": "requirements.txt"}
+    out = [{"name": names[k], "text": files.get(k) or ""} for k in names]
+    out += [{"name": k, "text": v} for k, v in (extra or {}).items()]
+    slug = "".join(c if c.isalnum() else "-" for c in (title or "listing").lower())
+    slug = "-".join(p for p in slug.split("-") if p)[:60] or "listing"
+    RI.saveBlob(slug + ".zip", RI.zip(window.JSON.parse(json.dumps(out))))
 
 
 def save_dataset(data_json):
@@ -116,3 +149,4 @@ def setup():
     host.go = _go
     host.save_listing = save_listing
     host.save_dataset = save_dataset
+    host.make_pack = make_pack

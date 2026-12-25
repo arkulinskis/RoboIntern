@@ -1,0 +1,16 @@
+---
+custom_component: true
+toolbox_item:
+  title: Example machine
+  group: RoboIntern
+help_text: |
+  The landing page's 3D machine: a labelled example (made-up customers.csv) drawn by RI.exampleMachine in
+  theme/assets/ri-nd.js. The still version shows without WebGL.
+---
+<div class="lp-machine">
+  <div class="lp-stage" anvil:dom-node="stage"></div>
+  <div class="ui-wrap lp-words-wrap">
+    <p class="lp-example">An example: a made-up customers.csv. Tap a column to see what the code does with it.</p>
+    <div class="lp-words" anvil:dom-node="words" aria-live="polite"></div>
+  </div>
+</div>

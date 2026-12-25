@@ -6,7 +6,7 @@
   var esc = UI.esc;
   var DEFAULT_W = { acc: 0.5, interp: 0.25, speed: 0.25 };
 
-  function blankState() { return { text: '', spec: null, pick: null, file: 'train', showAll: false, dataset: null, leakOk: {} }; }
+  function blankState() { return { text: '', spec: null, pick: null, file: 'train', showAll: false, dataset: null, leakOk: {}, xray: null, dq: {} }; }
   var LEAK_FIX = { ignore: 'Ignore it', group: 'Make it g', time: 'Make it t', unknown: 'Untick known-ahead' };
   function sub(n) { return '<sub>' + n + '</sub>'; }
 
@@ -70,7 +70,9 @@
     }
     if (pickReq) { st.pick = pickReq; UI.store.set('lab-pick', null); }
     var parsed = { delim: ',', rows: 0 }, recs = [], files = null, datasets = null;
-    var timer = null;
+    var timer = null, mach = null, looking = '', pack = { key: '', data: null, files: null, file: 'guard.py', busy: false }, seen6 = false;
+    /* The X-rayed file lives in memory only (RI.xray.current): it survives a page change, never a reload, never a save. */
+    function xr() { var x = RI.xray.current; return x && st.xray === x.id ? x : null; }
 
     function save() { UI.store.set('lab', st); }
     function spec() { return st.spec; }
@@ -86,31 +88,99 @@
       var task = same ? old.task : RI.inferTask(cols);
       st.spec = RI.cleanSpec({ columns: cols, task: task, freq: old ? old.freq : 'D', horizon: old ? old.horizon : 14, rows: old ? old.rows : 'm',
         weights: old ? old.weights : DEFAULT_W, intervals: old ? old.intervals : false, missing: old ? old.missing || cols.some(function (c) { return c.missing; }) : cols.some(function (c) { return c.missing; }),
-        file: old ? old.file : 'data.csv' });
+        file: old ? old.file : 'data.csv', read: p.delim === ';' || p.delim === '|' ? { sep: p.delim } : null });
       st.spec.columns.forEach(function (c, i) { c.missing = cols[i].missing; });
     }
 
     /* ---------------------------------------------------------------- drawing */
     view.innerHTML = '<div class="ui-wrap"><header class="lb-head">' +
       '<h1>The Lab: describe your data. <em>Get the model, and the code.</em></h1>' +
-      '<p class="muted">Paste a header row, or a few rows. Mark what to predict, which column is time, and which drivers matter. The ranking and the Python update as you go. ' +
+      '<p class="muted">Drop a CSV or paste its header row. Mark what to predict and which drivers matter. The ranking and the Python update as you go. ' +
       'Your data never leaves this browser.</p></header>' +
+      '<section class="lb-sec lb-first" data-s1></section>' +
+      '<section class="lb-machine" aria-label="Your columns on their way through the model"><div class="lb-stage" data-stage></div><div class="lb-journey" data-journey aria-live="polite"></div></section>' +
       '<div class="lb-grid"><div class="lb-mainc">' +
-        '<section class="lb-sec" data-s1></section><section class="lb-sec" data-s2></section><section class="lb-sec lb-task" data-s3></section></div>' +
+        '<section class="lb-sec" data-s2></section><section class="lb-sec lb-task" data-s3></section></div>' +
         '<aside class="lb-side"><section class="lb-sec" data-s4></section></aside></div>' +
-      '<section class="lb-sec" data-s5 style="margin-top:18px"></section></div>';
-    var S1 = view.querySelector('[data-s1]'), S2 = view.querySelector('[data-s2]'), S3 = view.querySelector('[data-s3]'), S4 = view.querySelector('[data-s4]'), S5 = view.querySelector('[data-s5]');
+      '<section class="lb-sec" data-s5></section><section class="lb-sec lb-pack" data-s6 id="pack"></section></div>';
+    var S1 = view.querySelector('[data-s1]'), S2 = view.querySelector('[data-s2]'), S3 = view.querySelector('[data-s3]'), S4 = view.querySelector('[data-s4]'), S5 = view.querySelector('[data-s5]'), S6 = view.querySelector('[data-s6]'), STAGE = view.querySelector('[data-stage]'), JOURNEY = view.querySelector('[data-journey]');
 
     function drawS1() {
-      S1.innerHTML = '<h2><span class="ri-sec">§1</span>Your data</h2><p class="lb-lead">Paste the header row of your table (CSV, TSV or spreadsheet copy). A few sample rows sharpen the type guesses.</p>' +
-        '<div class="lb-samples"><span>Try one:</span>' + RI.SAMPLES.map(function (s) { return '<button type="button" class="lb-chip" data-sample="' + s.key + '">' + esc(s.name) + '</button>'; }).join('') +
-        '<a class="lb-chip lb-cases" href="#cases">' + UI.icon('cases') + 'or start from one of ' + RI.CASES.length + ' cases</a>' +
-        (ctx.me ? '<span class="ui-spacer"></span><span class="lb-saved" data-saved-box></span>' : '') + '</div>' +
-        '<textarea class="lb-paste" data-paste spellcheck="false" autocomplete="off" aria-label="Header row and sample rows" placeholder="date,store_id,promo,temp_c,sales\n2025-03-01,S01,true,11.5,188">' + esc(st.text) + '</textarea>' +
+      S1.innerHTML = '<div class="lb-in"><div><h2><span class="ri-sec">§1</span>Your data</h2>' +
+        '<div class="lb-drop" data-drop><input type="file" id="lb-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" data-file-pick class="lb-file"><label for="lb-file" class="ui-btn primary">' + UI.icon('image') + '<span>Choose a CSV</span></label>' +
+        '<p><b>or drop it here.</b> It is read inside this browser: types, blanks, duplicates and columns that give the answer away. Nothing is uploaded.</p></div>' +
+        '<label class="lb-or" for="lb-paste">Or paste the header row (a few sample rows sharpen the guesses)</label>' +
+        '<textarea class="lb-paste" id="lb-paste" data-paste spellcheck="false" autocomplete="off" placeholder="date,store_id,promo,temp_c,sales\n2025-03-01,S01,true,11.5,188">' + esc(st.text) + '</textarea>' +
+        '<div class="lb-samples"><span>Or try one:</span><button type="button" class="lb-chip lb-messy" data-messy>' + UI.icon('search') + 'a messy file with five problems</button>' + RI.SAMPLES.map(function (s) { return '<button type="button" class="lb-chip" data-sample="' + s.key + '">' + esc(s.name) + '</button>'; }).join('') +
+        '<a class="lb-chip lb-cases" href="#cases">' + UI.icon('cases') + RI.CASES.length + ' cases</a>' +
+        (ctx.me ? '<span class="lb-saved" data-saved-box></span>' : '') + '</div></div>' +
+        '<div class="lb-xray" data-xray></div></div>' +
         '<div class="lb-info" data-info></div><div class="lb-notation ri-tex" data-notation hidden></div>';
-      drawInfo();
+      drawInfo(); drawXray();
       if (ctx.me) drawSaved();
     }
+    /* What the X-ray saw (right of the drop zone). Without a file: what it would look for. */
+    function drawXray(progress) {
+      var box = S1.querySelector('[data-xray]'), x = xr(), sp = spec();
+      if (!box) return;
+      if (progress !== undefined) { box.innerHTML = '<h3>Reading your file</h3><progress max="1" value="' + progress + '" aria-label="Reading the file"></progress><p class="muted">Inside this browser. Nothing is sent.</p>'; return; }
+      if (!x || !sp) {
+        box.innerHTML = '<h3>The data X-ray looks for</h3><ul class="lb-look"><li><b>Leaks, measured.</b> Each column is tested alone against your target. One that predicts it almost perfectly was probably written down afterwards.</li>' +
+          '<li><b>The same customer twice.</b> Rows that belong together must not sit in training and in testing.</li><li><b>Marks that are not numbers.</b> A -999, a "?", a "$1,200", a decimal comma: the code it writes reads them correctly.</li><li><b>Gaps, copies and rare answers</b> that make a score look better than it is.</li></ul>';
+        return;
+      }
+      var dq = st.dq || {}, all = RI.xray.findings(x, sp), list = all.filter(function (f) { return !dq[f.title]; });
+      box.innerHTML = '<div class="lb-xhead"><h3>' + esc(x.name) + '</h3><button type="button" class="ui-btn sm ghost" data-xclose>Remove</button></div>' +
+        '<p class="lb-xfacts">' + RI.xray.fmt(x.rows) + ' rows, ' + x.columns.length + ' columns, read in ' + (x.ms < 950 ? Math.max(1, Math.round(x.ms)) + ' ms' : (x.ms / 1000).toFixed(1) + ' s') + (x.cut ? ' (the first 300 MB)' : '') + '</p>' +
+        (list.length ? '<ul class="lb-find">' + list.map(function (f, i) {
+          var fix = f.fix || '', btn = fix === 'group' ? ['Keep its rows together (g)', 'group'] : fix === 'ignore' ? ['Ignore it', 'ignore'] : fix === 'dayfirst' ? ['Read the day first', fix] : fix === 'dedupe' ? ['Drop the copies in the code', fix] : fix.indexOf('na:') === 0 ? ['Read it as missing', fix] : null;
+          return '<li class="is-' + f.level + '"><b>' + esc(f.title) + '</b><span>' + esc(f.text) + '</span><span class="lb-fixes">' + (btn ? '<button type="button" class="ui-btn sm" data-dq="' + esc(btn[1]) + '" data-dq-col="' + esc(f.col || '') + '">' + btn[0] + '</button>' : '') +
+            (fix.indexOf('link:') === 0 ? '<a href="#' + fix.slice(5) + '">Read why</a>' : '') + '<button type="button" class="lb-ok" data-dq-ok="' + esc(f.title) + '">Fine as it is</button></span></li>';
+        }).join('') + '</ul>' : '<p class="lb-clean">' + UI.icon('check') + 'Nothing odd in the file itself.</p>') +
+        (all.length > list.length ? '<button type="button" class="lb-leak-undo" data-dq-reset>' + (all.length - list.length) + ' set aside, show again</button>' : '') +
+        '<p class="small muted">Leaks found in the values are listed in the Leak check under §2.</p>';
+    }
+    function openFile(file) {
+      if (!file) return;
+      drawXray(0);
+      RI.xray.read(file, function (p) { var b = S1.querySelector('[data-xray] progress'); if (b) b.value = p; }).then(function (p) {
+        RI.xray.current = p;
+        var keep = spec() ? spec().weights : DEFAULT_W;
+        st = blankState(); st.xray = p.id; st.spec = RI.xray.spec(p, keep);
+        st.text = p.head.map(function (h) { return /[",;\t|]/.test(h) ? '"' + h.replace(/"/g, '""') + '"' : h; }).join(',');  // the header only: values are never kept
+        st.spec.columns.forEach(function (c, i) { c.missing = p.columns[i].blank > 0; });
+        parsed = { delim: p.delim, rows: 0 }; looking = ''; drawAll();
+        var h = S1.querySelector('.lb-xhead h3'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+        if (innerWidth < 900) S1.querySelector('[data-xray]').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      }).catch(function (e) { drawXray(); if (!e || !e.message) throw e; UI.toast(e.message, 'error'); });
+    }
+    function dqFix(fix, col) {
+      var sp = spec(), x = xr(); if (!sp || !x) return;
+      if (fix === 'group' || fix === 'ignore') { leakFix(col, fix); return; }
+      sp.read = sp.read || {};
+      if (fix === 'dayfirst') sp.read.dayfirst = x.read.dayfirst = true;
+      if (fix === 'dayfirst') x.columns.forEach(function (c) { c.notes = c.notes.filter(function (n) { return n !== 'unclear-dates'; }); });
+      if (fix === 'dedupe') { sp.read.dedupe = true; st.dq = st.dq || {}; RI.xray.findings(x, sp).forEach(function (f) { if (f.fix === 'dedupe') st.dq[f.title] = true; }); }
+      if (fix.indexOf('na:') === 0) { [sp.read, x.read].forEach(function (r) { r.na = (r.na || []).filter(function (v) { return v !== fix.slice(3); }).concat([fix.slice(3)]); }); sp.missing = true; }
+      refresh([1, 2, 3]);
+      UI.toast(fix === 'dedupe' ? 'train.py now drops exact copies' : fix === 'dayfirst' ? 'Dates are read day first now' : fix.slice(3) + ' now counts as missing', 'ok');
+    }
+
+    /* ---------------------------------------------------------------- the machine (3D) and the words next to it */
+    function drawMachine() {
+      var sp = spec(), ok = sp && files, use = ok ? sp : RI.exampleSpec(), slug = ok ? st.pick : 'lgbm', f = ok ? files : RI.generate(use, 'lgbm'), state = RI.machineState(use, slug, f, ok ? xr() : null);
+      if (!mach) mach = RI.machine(STAGE, state, { onPick: function (n) { looking = n; drawJourney(); } }); else mach.update(state);
+      drawJourney.with = [use, slug, f, ok];
+      if (!use.columns.some(function (c) { return c.name === looking; })) looking = '';
+      mach.select(looking); drawJourney();
+    }
+    function drawJourney() {
+      var w = drawJourney.with, j = looking && RI.journey(w[0], w[1], w[2], looking, w[3] ? xr() : null), m = RI.MODEL[w[1]];
+      JOURNEY.innerHTML = (w[3] ? '' : '<p class="lb-example">An example with made-up columns. Yours appear here as soon as you add them.</p>') +
+        (j ? '<h3><code>' + esc(j.title) + '</code></h3>' + j.steps.map(function (x) { return '<p>' + x + '</p>'; }).join('') + '<button type="button" class="lb-ok" data-journey-back>Back to the model</button>'
+          : '<h3>' + esc(m.name) + '</h3><p>' + RI.mtext(m.summary) + '</p><p class="muted">Tap a column to follow it through the code: how it is filled in, scaled or split up before the model sees it. The answers go round the back and are only compared with the predictions.</p>');
+    }
+
     function drawInfo() {
       var info = S1.querySelector('[data-info]'), sp = spec();
       if (!sp) { info.innerHTML = '<span>No columns yet.</span>'; S1.querySelector('[data-notation]').hidden = true; return; }
@@ -132,7 +202,7 @@
     function drawS2() {
       var sp = spec();
       if (!sp) { S2.innerHTML = '<h2><span class="ri-sec">§2</span>Columns &amp; roles</h2><p class="lb-lead">Paste something in §1, or pick a sample, and your columns appear here.</p>'; return; }
-      var fc = sp.task === 'forecast', xi = 0;
+      var fc = sp.task === 'forecast', xi = 0, x = xr(), sig = x ? RI.xray.signals(x, sp) : {};
       S2.innerHTML = '<h2><span class="ri-sec">§2</span>Columns &amp; roles</h2><p class="lb-lead">Set each column\'s role and type. Star ★ the drivers you believe matter most: the code builds extra features around them.' +
         (fc ? ' Tick <b>known ahead</b> for drivers you will know for the forecast period (promos, prices, holidays, weather forecasts).' : '') +
         (sp.task === 'anomaly' ? ' No target needed. A true/false <b>y</b> (known anomalies) is only used to measure the detector; a numeric <b>y</b> with a time column <b>t</b> is a metric to watch over time.' : '') +
@@ -141,9 +211,9 @@
         '<div class="lb-legend">' + RI.ROLES.map(function (r) { return '<span><span class="ri-role ' + r[0] + '">' + r[1] + '</span>' + r[2] + '</span>'; }).join('') + '<span>★ key driver</span></div>' +
         '<div class="lb-cols">' + sp.columns.map(function (c, i) {
           var idx = c.role === 'target' ? 'y' : c.role === 'time' ? 't' : c.role === 'group' ? 'g' : c.role === 'ignore' ? '∅' : 'x' + sub(++xi);
-          var numish = c.type === 'numeric' || c.type === 'boolean';
+          var numish = c.type === 'numeric' || c.type === 'boolean', xf = factsOf(c, x, sig);
           return '<div class="lb-col is-' + c.role + (c.key ? ' key' : '') + '" data-i="' + i + '"><span class="lb-idx">' + idx + '</span>' +
-            '<span class="lb-name"><span>' + esc(c.name) + '</span>' + (c.missing ? '<span class="lb-miss" title="Blanks in the sample rows">NA</span>' : '') + '</span>' +
+            '<span class="lb-name"><span>' + esc(c.name) + '</span>' + (c.missing && !xf ? '<span class="lb-miss" title="Blanks in the sample rows">NA</span>' : '') + (xf || '') + '</span>' +
             '<select data-type aria-label="Type of ' + esc(c.name) + '">' + Object.keys(RI.TYPES).map(function (t) { return '<option value="' + t + '"' + (c.type === t ? ' selected' : '') + '>' + RI.TYPE_SYM[t] + ' ' + t + '</option>'; }).join('') + '</select>' +
             '<div class="lb-roles" role="group" aria-label="Role of ' + esc(c.name) + '">' + RI.ROLES.map(function (r) {
               return '<button type="button" data-role="' + r[0] + '" class="' + (c.role === r[0] ? 'on' : '') + '" title="' + r[2] + '" aria-pressed="' + (c.role === r[0]) + '">' + r[1] + '</button>';
@@ -152,6 +222,16 @@
             '<label class="lb-known' + (fc && c.role === 'feature' && numish ? '' : ' off') + '"><input type="checkbox" data-known' + (c.known ? ' checked' : '') + '> known ahead</label></div>';
         }).join('') + '</div><div class="lb-problem" data-problem></div><div class="lb-leaks" data-leaks></div>';
       drawProblem();
+    }
+    /* The measured line under a column's name: blanks, distinct values, its shape, how well it does alone. */
+    function factsOf(c, x, sig) {
+      var p = x && x.columns[x.head.indexOf(c.name)];
+      if (!p) return '';
+      var bars = RI.xray.spark(x, c.name, c.type), s = sig[c.name], out = [];
+      if (p.blank) out.push(RI.xray.pct(p.blank / x.rows) + ' blank');
+      out.push(p.many ? 'very many values' : RI.xray.fmt(p.distinct) + (p.distinct === 1 ? ' value' : ' values'));
+      if (s && c.role === 'feature') out.push('<span class="lb-sig" title="How well this one column predicts the target on rows it has not seen">' + esc(s.text) + '</span>');
+      return '<span class="lb-facts">' + (bars.length ? '<svg viewBox="0 0 ' + bars.length * 4 + ' 14" width="' + bars.length * 4 + '" height="14" aria-hidden="true">' + bars.map(function (h, i) { var v = Math.max(1, h * 13); return '<rect x="' + i * 4 + '" y="' + (14 - v).toFixed(1) + '" width="3" height="' + v.toFixed(1) + '"/>'; }).join('') + '</svg>' : '') + out.join(' · ') + '</span>';
     }
     function drawProblem() {
       var box = S2.querySelector('[data-problem]');
@@ -166,7 +246,9 @@
       if (!box) return;
       if (!sp || RI.problem(sp) || sp.task === 'anomaly' || sp.task === 'cluster') { box.innerHTML = ''; return; }
       var ok = st.leakOk || {}, hidden = 0;
-      var list = RI.leaks(sp).filter(function (f) {
+      var x = xr(), measured = x ? RI.xray.leaks(x, sp) : [], taken = {};
+      measured.forEach(function (f) { taken[f.col] = 1; });
+      var list = measured.concat(RI.leaks(sp).filter(function (f) { return !(f.col && taken[f.col]); })).filter(function (f) {
         if (f.col && ok[f.col + ':' + f.kind]) { hidden++; return false; }
         return true;
       });
@@ -175,7 +257,7 @@
       box.innerHTML = '<div class="ri-thm lb-leak' + (high ? ' red' : sus.length ? '' : ' green') + '" tabindex="-1" data-leak-box>' +
         '<div class="lb-leak-head"><b>Leak check.</b> <span>' + (sus.length
           ? (sus.length === 1 ? 'One column to look at' : sus.length + ' columns to look at') + ' among ' + n + '.'
-          : 'No leak suspects among ' + n + ' columns · scaling and encoding are fitted on training rows only.') + '</span></div>' +
+          : (x ? 'No leak found, by name or in the values, among ' : 'No leak suspects among ') + n + ' columns · scaling and encoding are fitted on training rows only.') + '</span></div>' +
         (sus.length ? '<ul class="lb-leak-list">' + sus.map(function (f) {
           var key = f.col + ':' + f.kind;
           return '<li class="lb-leak-row lv-' + f.level + '"><div class="lb-leak-top"><span class="lb-leak-lv">' + (f.level === 'high' ? 'likely leak' : 'check') + '</span>' +
@@ -260,8 +342,62 @@
         '<div class="ui-row"><a class="ui-btn sm" href="#atlas/model/' + m.slug + '" data-go="atlas/model/' + m.slug + '">' + UI.icon('book') + '<span>About ' + esc(m.short) + '</span></a>' +
         '<button type="button" class="ui-btn sm primary" data-save-snippet>' + UI.icon('save') + '<span>Save to notebook</span></button></div></div>' +
         tuneNote + RI.codeBlock(files, st.file) +
+        '<div class="lb-take"><div><h3>Run it now</h3><p>All files in one download. No data at hand, or not allowed to share it? Take made-up rows that match your columns and try the code today.</p></div>' +
+        '<div class="ui-row"><button type="button" class="ui-btn primary" data-zip>' + UI.icon('download') + '<span>Download the code (.zip)</span></button><button type="button" class="ui-btn" data-zip="data">' + UI.icon('database') + '<span>Code and made-up data</span></button></div></div>' +
         '<p class="lb-run">$ pip install -r requirements.txt &nbsp;&amp;&amp;&nbsp; python train.py &nbsp;&amp;&amp;&nbsp; python predict.py' + (sp.task === 'forecast' || m.tmpl === 'anomts' ? '' : ' new.csv') + '</p>' +
         '<p class="lb-results"><a href="#results" data-results>Ran it? Paste what train.py printed <span aria-hidden="true">→</span></a> <span class="muted">An honest verdict on your score, read in this browser.</span></p>';
+    }
+
+    /* §6 the production pack: the server says what it would check for these columns; make_pack writes it. */
+    var packTimer = null;
+    function packKey() { return JSON.stringify([spec(), st.pick]); }
+    function drawS6() {
+      var sp = spec();
+      if (!sp || !files) { S6.innerHTML = '<h2><span class="ri-sec">§6</span>The production pack</h2><p class="lb-lead">A model that worked in a notebook meets new categories, missing columns and a changed unit. The pack is written for your columns and catches them.</p>'; return; }
+      if (pack.key !== packKey()) pack = { key: packKey(), data: null, files: null, file: 'guard.py', busy: false };
+      var d = pack.data;
+      S6.innerHTML = '<div class="lb-pack-in"><div><h2><span class="ri-sec">§6</span>The production pack</h2><p class="lb-lead">For the day after train.py works: five more files, written for your columns, that sit next to the code.</p>' +
+        '<dl class="lb-files"><dt>guard.py</dt><dd>Learns what normal looks like from the training file, then checks every new file against it.</dd><dt>safe_predict.py</dt><dd>' + (sp.task === 'forecast' ? 'Checks the history, forecasts, and keeps a dated copy of every forecast.' : 'Checks first, predicts second, and writes next to each row what is odd about it.') + '</dd>' +
+        '<dt>monitor.py</dt><dd>' + (sp.task === 'forecast' ? 'Compares old forecasts with what really happened, next to the naive forecast.' : 'Shows which columns drifted since training, without false alarms on small files.') + '</dd><dt>self_test.py</dt><dd>Breaks a good file on purpose to prove that the guard works.</dd><dt>RUNBOOK.md</dt><dd>What to run when, how to schedule it, when to train again.</dd></dl></div>' +
+        '<div class="lb-checks"><h3>For your file it would check</h3>' + (d ? '<ul>' + d.checks.map(function (c) { return '<li>' + esc(c).replace(/`([^`]+)`/g, '<code>$1</code>') + '</li>'; }).join('') + '</ul>' : pack.error ? '<p class="muted">' + esc(pack.error) + '</p>' : '<p class="muted">Looking at your columns…</p>') +
+        '<div class="ui-row"><button type="button" class="ui-btn primary" data-pack' + (pack.busy ? ' disabled' : '') + '>' + UI.icon('download') + '<span>' + (pack.busy ? 'Writing it…' : 'Get my pack (.zip)') + '</span></button></div>' +
+        '<p class="small muted">' + (d && d.gate && !d.unlocked ? 'Part of lifetime access. The Lab, the code and everything you learn from stay free.' : 'Plain Python with pandas, nothing to subscribe to. It runs on your machine.') + '</p></div></div>' +
+        (pack.files ? '<div class="ri-code lb-pack-code"><div class="ri-code-bar">' + Object.keys(pack.files).map(function (n) { return '<button type="button" class="ri-file' + (n === pack.file ? ' on' : '') + '" aria-pressed="' + (n === pack.file) + '" data-pack-file="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '<span class="ui-spacer"></span><button type="button" class="ui-btn sm ghost" data-pack-copy>' + UI.icon('copy') + '<span>Copy</span></button></div><pre tabindex="0" aria-label="' + esc(pack.file) + '">' +
+          (/\.py$/.test(pack.file) ? RI.highlight(pack.files[pack.file]) : esc(pack.files[pack.file]).split('\n').map(function (l) { return '<span class="l">' + (l || ' ') + '</span>'; }).join('')) + '</pre></div>' : '');
+      if (!d && !pack.error && seen6) askPack();
+    }
+    function askPack() {
+      clearTimeout(packTimer);
+      packTimer = setTimeout(function () {
+        var k = packKey();
+        if (!spec() || !files || (pack.key === k && pack.data)) return;
+        UI.apiQuiet('pack_preview', spec(), st.pick).then(function (r) { if (packKey() !== k) return; pack.data = r; drawS6(); }, function (e) { if (packKey() !== k) return; pack.error = e.message || 'That could not be checked right now.'; drawS6(); });
+      }, 500);
+    }
+    function titleNow() { var m = RI.MODEL[st.pick], d = RI.derive(spec()); return m.name + (d.target ? ' for ' + d.target : ''); }
+    function slugOf(t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'robointern'; }
+    function codeFiles() { return RI.FILES.map(function (f) { return { name: f[1], text: files[f[0]] || '' }; }); }
+    function getZip(withData) {
+      var list = codeFiles(), sp = spec();
+      if (withData) { var mk = RI.makeRows(sp); list.push({ name: sp.file, text: mk.data }); if (mk.fresh) list.push({ name: 'new.csv', text: mk.fresh }); list.push({ name: 'READ ME FIRST.txt', text: sp.file + (mk.fresh ? ' and new.csv hold' : ' holds') + ' MADE-UP rows, so you can see the code run. Any pattern in them is invented.\nReplace ' + (mk.fresh ? 'them' : 'it') + ' with your own file before you believe a score.\n\npip install -r requirements.txt\npython train.py\npython predict.py' + (mk.fresh ? ' new.csv' : '') + '\n' }); }
+      RI.saveBlob(slugOf(titleNow()) + (withData ? '-with-made-up-data' : '') + '.zip', RI.zip(list));
+      UI.toast(withData ? 'Downloaded: unzip it and run train.py' : 'Downloaded. Put it next to ' + sp.file, 'ok');
+    }
+    function getPack() {
+      if (!ctx.me) return needAccount('the production pack');
+      if (pack.files) return savePack();
+      pack.busy = true; drawS6();
+      var k = packKey();
+      Promise.resolve(RI.host.make_pack(JSON.stringify(spec()), st.pick, titleNow())).then(function (text) {
+        pack.busy = false;
+        if (packKey() !== k) return;
+        if (text) { pack.files = JSON.parse(text); savePack(); }
+        drawS6();
+      }, function (e) { pack.busy = false; drawS6(); throw e; });
+    }
+    function savePack() {
+      RI.saveBlob(slugOf(titleNow()) + '-production-pack.zip', RI.zip(codeFiles().concat(Object.keys(pack.files).map(function (n) { return { name: n, text: pack.files[n] }; }))));
+      UI.toast('Downloaded: your code and the pack. RUNBOOK.md says where to start', 'ok');
     }
 
     function compute() {
@@ -273,17 +409,18 @@
     function refresh(parts) {
       compute(); save();
       if (parts.indexOf(1) >= 0) drawInfo();
+      if (xr() || S1.querySelector('.lb-xhead')) drawXray();
       if (parts.indexOf(2) >= 0) drawS2(); else drawProblem();
       if (parts.indexOf(3) >= 0) drawS3();
-      drawS4(); drawS5();
+      drawS4(); drawS5(); drawS6(); drawMachine();
     }
-    function drawAll() { compute(); save(); drawS1(); drawS2(); drawS3(); drawS4(); drawS5(); }
+    function drawAll() { compute(); save(); drawS1(); drawS2(); drawS3(); drawS4(); drawS5(); drawS6(); drawMachine(); }
 
     /* ---------------------------------------------------------------- events */
     function colOf(el) { var r = el.closest('[data-i]'); return r ? spec().columns[+r.getAttribute('data-i')] : null; }
     view.addEventListener('input', function (e) {
       if (e.target.matches('[data-paste]')) {
-        st.text = e.target.value; st.dataset = null;
+        st.text = e.target.value; st.dataset = null; st.xray = null;
         clearTimeout(timer);
         timer = setTimeout(function () { reparse(); refresh([1, 2, 3]); }, 220);
       } else if (e.target.matches('[data-horizon]')) {
@@ -295,6 +432,7 @@
     });
     view.addEventListener('change', function (e) {
       var sp = spec(), c;
+      if (e.target.matches('[data-file-pick]')) { openFile(e.target.files[0]); e.target.value = ''; return; }
       if (e.target.matches('[data-type]') && (c = colOf(e.target))) {
         c.type = e.target.value;
         if (c.role === 'target') sp.task = RI.inferTask(sp.columns);
@@ -307,7 +445,7 @@
       else if (e.target.matches('[data-load-ds]') && e.target.value) {
         var ds = datasets.filter(function (d) { return d.id === e.target.value; })[0];
         if (ds) {
-          st.spec = RI.cleanSpec(ds.spec); st.dataset = ds.id;
+          st.spec = RI.cleanSpec(ds.spec); st.dataset = ds.id; st.xray = null;
           st.text = ds.spec.columns.map(function (x) { return x.name; }).join(',');
           parsed = { delim: ',', rows: 0 };
           drawAll(); UI.toast('Opened “' + ds.name + '”', 'ok');
@@ -325,6 +463,16 @@
         sp.file = s.key + '.csv';
         drawAll(); return;
       }
+      if (e.target.closest('[data-messy]')) { var mb = new Blob([RI.xray.messy()], { type: 'text/csv' }); mb.name = 'customers-example.csv'; openFile(mb); return; }
+      if (e.target.closest('[data-xclose]')) { RI.xray.current = null; st.xray = null; drawAll(); return; }
+      if ((t = e.target.closest('[data-dq]'))) { dqFix(t.getAttribute('data-dq'), t.getAttribute('data-dq-col')); return; }
+      if ((t = e.target.closest('[data-dq-ok]'))) { st.dq = st.dq || {}; st.dq[t.getAttribute('data-dq-ok')] = true; save(); drawXray(); return; }
+      if (e.target.closest('[data-dq-reset]')) { st.dq = {}; save(); drawXray(); return; }
+      if (e.target.closest('[data-journey-back]')) { looking = ''; mach.select(''); drawJourney(); return; }
+      if ((t = e.target.closest('[data-zip]'))) { getZip(t.getAttribute('data-zip') === 'data'); return; }
+      if (e.target.closest('[data-pack]')) { getPack(); return; }
+      if ((t = e.target.closest('[data-pack-file]'))) { pack.file = t.getAttribute('data-pack-file'); drawS6(); return; }
+      if (e.target.closest('[data-pack-copy]')) { RI.copy(pack.files[pack.file]); return; }
       var c;
       if ((t = e.target.closest('[data-role]')) && (c = colOf(t))) {
         var role = t.getAttribute('data-role'), sp2 = spec();
@@ -368,18 +516,28 @@
       var w = spec().weights;
       svg.outerHTML = simplexSvg(w);
       view.querySelector('[data-w]').innerHTML = RI.tex('\\mathbf w = (' + w.acc.toFixed(2) + ',\\ ' + w.interp.toFixed(2) + ',\\ ' + w.speed.toFixed(2) + ')', false);
-      compute(); save(); drawS4(); drawS5();
+      compute(); save(); drawS4(); drawS5(); drawS6(); drawMachine();
     }
     view.addEventListener('pointerdown', function (e) { if (e.target.closest('[data-simplex]')) { dragging = true; setW(e); e.preventDefault(); } });
     var onMove = function (e) { if (dragging) setW(e); };
     var onUp = function () { dragging = false; };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    // dropping a file anywhere on the Lab works; without this the browser would open the file instead
+    ['dragover', 'dragleave', 'drop'].forEach(function (n) {
+      view.addEventListener(n, function (e) {
+        if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') < 0) return;
+        e.preventDefault(); view.classList.toggle('lb-over', n === 'dragover');
+        if (n === 'drop') openFile(e.dataTransfer.files[0]);
+      });
+    });
+    var io6 = new IntersectionObserver(function (es) { if (es[es.length - 1].isIntersecting) { seen6 = true; if (!pack.data && !pack.error && files) askPack(); } }, { rootMargin: '300px' });
+    io6.observe(S6);
 
     /* ---------------------------------------------------------------- saving */
     function needAccount(what) {
       save();
-      UI.confirm({ title: 'Save ' + what + ' to your notebook', text: 'A free account keeps your listings and data descriptions. Your Lab draft stays right here while you sign up.', ok: 'Create an account' })
+      UI.confirm({ title: what === 'the production pack' ? 'Get the production pack' : 'Save ' + what + ' to your notebook', text: what === 'the production pack' ? 'The pack is written for your account. Your Lab draft stays right here while you sign up.' : 'A free account keeps your listings and data descriptions. Your Lab draft stays right here while you sign up.', ok: 'Create an account' })
         .then(function (yes) { if (yes) { UI.after = '#lab'; UI.go('auth', 'signup'); } });
     }
     /* The two save dialogs are Python Forms now (client_code/Dialogs/SaveListing, SaveDataset, through RI.host). */
@@ -404,7 +562,7 @@
     drawAll();
     RI.whenTex(function () { drawInfo(); drawS3(); drawS4(); });
     if (ctx.me) loadDatasets();
-    return { ready: Promise.resolve(), destroy: function () { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); clearTimeout(timer); } };
+    return { ready: Promise.resolve(), destroy: function () { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); clearTimeout(timer); clearTimeout(packTimer); io6.disconnect(); if (mach) mach.dispose(); } };
   });
 })();
 /* ---- atlas */

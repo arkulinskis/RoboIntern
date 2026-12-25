@@ -2,88 +2,95 @@
   <anvil-block slot="content">
     <div class="lp">
       <section class="lp-hero">
-        <div class="ui-wrap">
+        <div class="ui-wrap lp-top">
+          <h1>Describe your data.<br><em>Get the model, and the Python.</em></h1>
           <div>
-            <h1>Describe your data.<br><em>Get the model, and the Python.</em></h1>
-            <p class="lp-lead">Paste your table’s header row and mark what matters: the target, the time column, the drivers you trust. RoboIntern ranks the machine-learning models that fit, explains the maths behind each one, and writes train.py and predict.py for you to run.</p>
+            <p class="lp-lead">Drop a CSV or paste its header row. RoboIntern finds the columns that would fool you, ranks the models that fit, and writes Python you can run today.</p>
             <div class="lp-cta">
               <a class="ui-btn primary lg" href="#lab">Start in the Lab <i class="ic ic-arrow"></i></a>
               <a class="ui-btn lg" href="#atlas"><i class="ic ic-book"></i>Browse the Atlas</a>
             </div>
-            <div class="lp-proof">
-              <span><i class="ic ic-check"></i><anvil-component type="Label" name="proof_models" prop:role='["inline"]'></anvil-component></span>
-              <span><i class="ic ic-check"></i><anvil-component type="Label" name="proof_cases" prop:role='["inline"]'></anvil-component></span>
-              <span><i class="ic ic-check"></i>Your data never leaves the browser</span>
-            </div>
             <div anvil:name="signup_box"><a class="lp-signup" href="#auth/signup">Free account: keep a notebook and share in the Commons</a></div>
           </div>
-          <div class="lp-art" aria-hidden="true">
-            <div class="lp-eq"><anvil-component type="RoboIntern.Components.Tex" name="hero_eq"></anvil-component></div>
-            <div class="lp-paper">
-              <div class="lp-cap"><span>Figure 1. sales.csv, described</span><span>§1–§5</span></div>
-              <div class="lp-cols">
-                <div><span class="ri-role time">t</span><br><span class="n">date</span></div>
-                <div><span class="ri-role group">g</span><br><span class="n">store</span></div>
-                <div class="k"><span class="ri-role feature">x<sub>1</sub></span><br><span class="n">promo</span> ★</div>
-                <div><span class="ri-role feature">x<sub>2</sub></span><br><span class="n">temp</span></div>
-                <div><span class="ri-role target">y</span><br><span class="n">sales</span></div>
-              </div>
-              <div class="lp-arrow">⟹ ranked for your data</div>
-              <div class="lp-rank">
-                <div class="on"><span class="r">1</span><span>LightGBM</span><span class="s">81.4</span><span></span><i><b style="width:81.4%"></b></i></div>
-                <div><span class="r">2</span><span>CatBoost</span><span class="s">78.9</span><span></span><i><b style="width:78.9%"></b></i></div>
-                <div><span class="r">3</span><span>SARIMAX</span><span class="s">64.2</span><span></span><i><b style="width:64.2%"></b></i></div>
-                <div><span class="r">4</span><span>Seasonal naïve</span><span class="s">41.0</span><span></span><i><b style="width:41%"></b></i></div>
-              </div>
-              <div class="lp-code"><span class="k">def</span> add_features(df):
-&#160;&#160;&#160;&#160;<span class="k">for</span> k <span class="k">in</span> LAGS:  <span class="c"># 1, 7, 14, 28</span>
-&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;df[<span class="s">f"lag_{k}"</span>] = g[TARGET].shift(k)
-&#160;&#160;&#160;&#160;df[<span class="s">"promo_delta"</span>] = df.promo - g.promo.shift(<span class="n">1</span>)</div>
-            </div>
-          </div>
         </div>
+        <anvil-component type="RoboIntern.Components.Machine" name="machine"></anvil-component>
+        <div class="ui-wrap"><div class="lp-proof">
+          <span><i class="ic ic-check"></i><anvil-component type="Label" name="proof_models" prop:role='["inline"]'></anvil-component></span>
+          <span><i class="ic ic-check"></i><anvil-component type="Label" name="proof_cases" prop:role='["inline"]'></anvil-component></span>
+          <span><i class="ic ic-check"></i>Your data never leaves the browser</span>
+        </div></div>
       </section>
 
       <section class="lp-section" id="how">
         <div class="ui-wrap">
-          <div class="lp-head"><h2>How it works</h2><p>No uploads, no notebooks to configure. Lists in, code out.</p></div>
-          <div class="lp-steps">
-            <div class="ui-card lp-step"><h3>Paste the header</h3><p class="muted">A header row, or a few rows of your CSV or spreadsheet. Types and roles are guessed: date → time t, sales → target y.</p></div>
-            <div class="ui-card lp-step"><h3>Mark what matters</h3><p class="muted">One click per column for its role, a ★ for your key drivers, a tick for drivers you know in advance. Drag a point on a simplex to trade accuracy, interpretability and speed.</p></div>
-            <div class="ui-card lp-step"><h3>Run the code</h3><p class="muted">Pick from the ranked models and copy train.py, predict.py and requirements.txt. They load your CSV, build the features, validate honestly, and save a model you can use.</p></div>
+          <h2 class="lp-big">From a header row to a running model</h2>
+          <ol class="lp-flow">
+            <li><h3>Show it your columns</h3><p>Drop the file, or paste the header row. Types and roles are guessed: a date becomes the time, sales becomes the target.</p></li>
+            <li><h3>Mark what matters</h3><p>One click per column for its role, a star for the drivers you trust, a tick for what you know in advance. Drag a point to trade accuracy, clarity and speed.</p></li>
+            <li><h3>Run the code</h3><p>Pick from the ranked models and download train.py and predict.py. No data at hand? Take made-up rows that match your columns.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="lp-section lp-ground">
+        <div class="ui-wrap nd-split">
+          <div>
+            <h2 class="lp-big">An X-ray before any training</h2>
+            <p class="lp-say">A score of 0.99 usually means that a column knew the answer. The X-ray reads your file inside this browser and tests each column alone against the target, before you train on it.</p>
+            <p class="lp-say">It also finds copied rows, the same customer on many rows, dates that could be read two ways, and the codes people type when a value is missing. Each finding comes with a one-click fix that changes the Python.</p>
+            <a class="ui-btn primary" href="#lab">X-ray a file <i class="ic ic-arrow"></i></a>
+          </div>
+          <div>
+            <p class="lp-example">What it says about the messy sample in the Lab</p>
+            <ul class="lb-find">
+              <li class="is-bad"><b>exit_survey gives the answer away</b><span>Alone it sorts almost every row correctly. It was probably filled in after the customer had left.</span></li>
+              <li class="is-warn"><b>Exact copies of rows</b><span>The same row in training and in testing makes the score look better than it is.</span></li>
+              <li class="is-warn"><b>customer_id repeats</b><span>One customer on both sides of the split is remembered, not predicted.</span></li>
+            </ul>
           </div>
         </div>
       </section>
 
       <section class="lp-section">
+        <div class="ui-wrap nd-split lp-packrow">
+          <div>
+            <h2 class="lp-big">Code for the day after</h2>
+            <p class="lp-say">A model that worked in a notebook meets a new category, a missing column, or euros where there were cents. The production pack is written for your columns and catches them before a wrong prediction leaves the building.</p>
+            <anvil-component type="Label" name="pack_line" prop:role='["lp-pack-line"]'></anvil-component>
+          </div>
+          <dl class="lb-files">
+            <dt>guard.py</dt><dd>Learns what normal looks like, then checks every new file.</dd>
+            <dt>safe_predict.py</dt><dd>Checks first, predicts second, and writes what is odd next to each row.</dd>
+            <dt>monitor.py</dt><dd>Shows which columns drifted since training.</dd>
+            <dt>self_test.py</dt><dd>Breaks a good file on purpose, to prove that the guard works.</dd>
+            <dt>RUNBOOK.md</dt><dd>What to run when, and when to train again.</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section class="lp-section lp-ground">
         <div class="ui-wrap">
-          <div class="lp-head"><h2>What’s inside</h2></div>
-          <div class="lp-feats">
-            <div class="lp-feature"><i class="ic ic-flask"></i><h3>The Lab</h3><p>A recommender with a visible scoring formula: you see exactly why LightGBM beats ARIMA for your data, and when it doesn’t.</p></div>
-            <div class="lp-feature"><i class="ic ic-book"></i><h3>The Atlas</h3><p>Every model with its definition, objective, intuition, assumptions, hyperparameters and complexity, typeset properly.</p></div>
-            <div class="lp-feature"><i class="ic ic-cases"></i><h3>The Casebook</h3><anvil-component type="Label" name="feat_cases" prop:role='["lp-p"]'></anvil-component></div>
-            <div class="lp-feature"><i class="ic ic-sliders"></i><h3>Feature development</h3><p>Lags, rolling windows, Fourier terms, target encoding, known-ahead vs. past-only drivers, each with the leakage trap it avoids.</p></div>
-            <div class="lp-feature"><i class="ic ic-grid"></i><h3>Validation &amp; metrics</h3><p>Expanding windows, purged splits, MASE, pinball loss, coverage, with fold diagrams.</p></div>
-            <div class="lp-feature"><i class="ic ic-notebook"></i><h3>Your notebook</h3><p>Save listings and data descriptions, edit the code, star the good ones, and reopen any of them in the Lab.</p></div>
-            <div class="lp-feature"><i class="ic ic-users"></i><h3>The Commons</h3><p>Share a listing and fork other people’s. Forks count as citations, as they should.</p></div>
-            <div class="lp-feature"><i class="ic ic-shield"></i><h3>Leak check</h3><p>Columns that only exist after the outcome, the same customer in training and testing, random splits on dated rows: flagged as you describe your data, with one-click fixes.</p></div>
-            <div class="lp-feature"><i class="ic ic-target"></i><h3>Read my results</h3><p>Paste what train.py printed and get a plain verdict: usable, too weak, or too good to be true. Read in your browser.</p></div>
+          <h2 class="lp-big">And everything to understand it</h2>
+          <div class="lp-list">
+            <a href="#atlas"><h3>The Atlas</h3><p>Every model with its definition, objective, assumptions and complexity, typeset properly.</p></a>
+            <a href="#cases"><h3>The Casebook</h3><anvil-component type="Label" name="feat_cases" prop:role='["lp-p"]'></anvil-component></a>
+            <a href="#atlas"><h3>Features, validation, metrics</h3><p>Lags, rolling windows, expanding windows, purged splits, MASE, pinball loss: each with the trap it avoids.</p></a>
+            <a href="#results"><h3>Read my results</h3><p>Paste what train.py printed and get a plain verdict: usable, too weak, or too good to be true.</p></a>
+            <a href="#commons"><h3>The Commons</h3><p>Share a listing and fork other people’s. Forks count as citations, as they should.</p></a>
           </div>
         </div>
       </section>
 
       <section class="lp-section">
-        <div class="ui-wrap">
-          <div class="ui-card lp-hunt">
-            <div class="lp-hunt-copy">
-              <h2>Today’s Leak Hunt</h2>
-              <p>Three real cases, six columns each, one leak: a column that gives the answer away. Spot it, learn why it leaks, keep your streak. Two minutes, no sign-up.</p>
-              <a class="ui-btn primary" href="#leakhunt">Play today’s puzzle <i class="ic ic-arrow"></i></a>
-            </div>
-            <div class="lp-hunt-art" aria-hidden="true">
-              <span class="hunt-demo">plan</span><span class="hunt-demo">monthly_spend</span><span class="hunt-demo">tickets_90d</span>
-              <span class="hunt-demo leak">churn_reason</span><span class="hunt-demo">region</span><span class="hunt-demo">tenure_months</span>
-            </div>
+        <div class="ui-wrap nd-split">
+          <div>
+            <h2 class="lp-big">Today’s Leak Hunt</h2>
+            <p class="lp-say">Three real cases, six columns each, one leak: a column that gives the answer away. Spot it, learn why it leaks, keep your streak. Two minutes, no sign-up.</p>
+            <a class="ui-btn primary" href="#leakhunt">Play today’s puzzle <i class="ic ic-arrow"></i></a>
+          </div>
+          <div class="lp-hunt-art" aria-hidden="true">
+            <span class="hunt-demo">plan</span><span class="hunt-demo">monthly_spend</span><span class="hunt-demo">tickets_90d</span>
+            <span class="hunt-demo leak">churn_reason</span><span class="hunt-demo">region</span><span class="hunt-demo">tenure_months</span>
           </div>
         </div>
       </section>
@@ -113,8 +120,8 @@
             <details><summary>Does RoboIntern run my data or train anything?</summary><p>No. It’s a lookup dictionary with a code writer. Parsing happens in your browser; you run the Python on your own machine, where your data already is.</p></details>
             <details><summary>What do you store?</summary><p>Only what you save: listing titles, notes, the code, and the column names, types and roles of your data description. Never the values in your table.</p></details>
             <details><summary>Which libraries does the code use?</summary><p>pandas and scikit-learn throughout, plus XGBoost, LightGBM, CatBoost, statsmodels, Prophet or PyTorch when the model needs them. requirements.txt lists exactly what to install.</p></details>
-            <details><summary>Is the generated code any good?</summary><p>It is careful where it counts: time-ordered splits, group-aware splits when one customer has many rows, a seasonal-naïve benchmark, MASE, lags that never peek at the future, conformal intervals and permutation importance. Every model’s listing is run end to end on test data before release. It is still a starting point: read it and tune it.</p></details>
-            <details><summary>Is it free?</summary><p>Yes. The Atlas, the Lab and the code are free without an account. A free account adds your notebook and the Commons.</p></details>
+            <details><summary>Is the generated code any good?</summary><p>It is careful where it counts: time-ordered splits, group-aware splits when one customer has many rows, a seasonal-naïve benchmark, MASE, lags that never peek at the future, conformal intervals and permutation importance. Listings are run end to end on test data before release. It is still a starting point: read it and tune it.</p></details>
+            <details><summary>Is it free?</summary><anvil-component type="Label" name="faq_free" prop:role='["lp-faq-p"]'></anvil-component></details>
           </div>
         </div>
       </section>

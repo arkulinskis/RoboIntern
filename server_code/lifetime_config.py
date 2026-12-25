@@ -10,14 +10,15 @@ Written by tools/lifetime_rollout.py from APP_MAKER/money/lifetime/plan.json; ed
 """
 APP_NAME = "RoboIntern"
 FREE = [
-    "Describe your columns",
-    "Get the model",
-    "The Python",
+    "The Lab, the data X-ray and the Leak check",
+    "train.py and predict.py for every model",
+    "The Atlas, the Casebook and Leak Hunt",
+    "5 saved listings in your notebook",
 ]
 PAID = [
-    "Saved projects",
-    "Full code export",
+    "The production pack for every listing: input guard, safe predictions, drift monitor, self-test, runbook",
+    "As many saved listings as you like",
 ]
-PRICE = 34
+PRICE = 29
 CAPS = {}
 FREE_CAPS = {}
