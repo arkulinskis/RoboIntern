@@ -384,7 +384,7 @@ body, .ui { font-size: 17px; }
 .katex { font-size: 1.08em; }
 .ri-role { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 2px; font: italic 600 .95rem/1 var(--font-display); border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-muted); }
 .ri-role sub { font-size: .62em; font-style: normal; margin-left: 1px; }
-.ri-role.target { background: var(--c-accent); border-color: var(--c-accent); color: #fff; }
+.ri-role.target { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-on-status); }
 .ri-role.time { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-brand-ink); }
 .ri-role.group { color: var(--c-brand); border-color: var(--c-brand); }
 .ri-role.feature { color: var(--c-ink); }
@@ -548,7 +548,7 @@ a.lb-chip.lb-cases { text-decoration: none; display: inline-flex; gap: 5px; alig
 .lb-roles button { width: 32px; height: 32px; border: 0; border-right: 1px solid var(--c-line); background: none; cursor: pointer; font: italic 600 1rem/1 var(--font-display); color: var(--c-muted); }
 .lb-roles button:last-child { border-right: 0; font-style: normal; }
 .lb-roles button:hover { background: var(--c-surface-2); color: var(--c-ink); }
-.lb-roles button.on[data-role="target"] { background: var(--c-accent); color: #fff; }
+.lb-roles button.on[data-role="target"] { background: var(--c-accent); color: var(--c-on-status); }
 .lb-roles button.on[data-role="time"] { background: var(--c-brand); color: var(--c-brand-ink); }
 .lb-roles button.on[data-role="group"] { background: var(--c-brand-soft); color: var(--c-brand); }
 .lb-roles button.on[data-role="feature"] { background: var(--c-ink); color: var(--c-bg); }
