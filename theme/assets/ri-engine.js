@@ -2101,6 +2101,20 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
   };
 
   /* ------------------------------------------------------------------ the spec */
+  /* How to read the file when it isn't a plain comma CSV: {sep, dec, enc, dayfirst, na: [...], money: [columns]} or null. */
+  RI.cleanRead = function (r) {
+    if (!r || typeof r !== 'object') return null;
+    var o = {}, list = function (a, n) { return (Array.isArray(a) ? a : []).filter(function (x) { return typeof x === 'string' && x; }).slice(0, n).map(function (x) { return x.slice(0, 120); }); };
+    if ([';', '\t', '|', 'ws'].indexOf(r.sep) >= 0) o.sep = r.sep;
+    if (r.dec === ',') o.dec = ',';
+    if (['cp1252', 'utf-16'].indexOf(r.enc) >= 0) o.enc = r.enc;
+    if (r.dayfirst) o.dayfirst = true;
+    if (r.dedupe) o.dedupe = true;
+    var na = list(r.na, 8), money = list(r.money, 60);
+    if (na.length) o.na = na;
+    if (money.length) o.money = money;
+    return Object.keys(o).length ? o : null;
+  };
   var TYPES = ['numeric', 'categorical', 'datetime', 'boolean', 'text', 'id'], ROLES = ['feature', 'target', 'time', 'group', 'ignore'];
   RI.cleanSpec = function (s) {
     s = s || {};
@@ -2111,7 +2125,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     var num = function (v, lo, hi, d) { v = parseFloat(v); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); };
     return { columns: cols, task: RI.TASKS[s.task] ? s.task : 'regression', freq: RI.FREQ[s.freq] ? s.freq : 'D', horizon: Math.round(num(s.horizon, 1, 1000, 14)),
       rows: RI.ROWS[s.rows] ? s.rows : 'm', weights: { acc: num(w.acc, 0, 1, 1 / 3), interp: num(w.interp, 0, 1, 1 / 3), speed: num(w.speed, 0, 1, 1 / 3) },
-      intervals: !!s.intervals, missing: !!s.missing, tune: !!s.tune, file: String(s.file || 'data.csv').slice(0, 120) };
+      intervals: !!s.intervals, missing: !!s.missing, tune: !!s.tune, file: String(s.file || 'data.csv').slice(0, 120), read: RI.cleanRead(s.read) };
   };
   RI.FREQ = {
     H: { name: 'Hourly', season: 24, lags: [1, 2, 3, 24, 48, 168], wins: [24, 168], alias: 'h', look: 168, unit: 'hours' },
@@ -2331,6 +2345,34 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
   function today() { var d = new Date(); return d.toISOString().slice(0, 10); }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
 
+  /* How the file is read (spec.read, filled in by the X-ray or by a pasted ; or | table). Plain comma files keep the
+     plain pd.read_csv(path). RI.generate sets READ before any template runs. */
+  var READ = { lines: '    df = pd.read_csv(path)', dates: '', args: '' };
+  function readOpts(spec) {
+    var r = spec.read || {}, a = [], L = [], names = {};
+    spec.columns.forEach(function (c) { names[c.name] = true; });
+    if (r.sep) a.push('sep=' + (r.sep === 'ws' ? 'r"\\s+"' : py(r.sep)));
+    if (r.dec) a.push('decimal=","');
+    if (r.enc) a.push('encoding=' + py(r.enc));
+    if (r.na && r.na.length) a.push('na_values=' + pyList(r.na, 40));
+    L.push('    df = pd.read_csv(path' + (a.length ? ', ' + a.join(', ') : '') + ')');
+    if (r.dedupe) L.push('    if path == DATA:', '        df = df.drop_duplicates()  # exact copies could sit in training and in testing');
+    var money = (r.money || []).filter(function (n) { return names[n]; });
+    if (money.length) {
+      L.push('    for c in ' + pyList(money, 13) + ':  # numbers written with currency signs, % or thousands separators',
+        '        if c in df:', '            text = df[c].astype(str)' + (r.dec ? '.str.replace(".", "", regex=False).str.replace(",", ".", regex=False)' : ''),
+        '            df[c] = pd.to_numeric(text.str.replace(r"[^0-9.eE+-]", "", regex=True), errors="coerce")');
+    }
+    return { lines: L.join('\n'), dates: r.dayfirst ? ', dayfirst=True' : '', args: a.join(', ') };
+  }
+  /* predict.py: a plain message when the new file lacks a column, instead of a KeyError deep inside pandas. */
+  function needColumns(time) {
+    return ['def check_columns(path):', '    """Stop with a clear message if the file lacks a column the model was trained on."""',
+      '    have = pd.read_csv(path' + (READ.args ? ', ' + READ.args : '') + ', nrows=0).columns',
+      '    gone = [c for c in NEEDED if c not in have]', '    if gone:',
+      '        sys.exit(f"{path} is missing {len(gone)} column(s) the model needs: {gone}")', '', ''];
+  }
+
   /* Estimators for the 'tab' template: [regressor, classifier] constructor code, imports, flags. */
   var EST = {
     linreg: { imp: 'from sklearn.linear_model import LinearRegression', reg: 'LinearRegression()' },
@@ -2501,7 +2543,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     if (ivals && !e.std && !e.quant) L.push('COVERAGE = 0.9  # split-conformal interval: about 90% of new values should land inside');
     if (tuned) L = L.concat(tuneConfig(40, 900, 5, 'cross-validated Optuna search on the training rows first'), ['SCORING = ' + py(scoring) + '  # what the search maximises']);
     L.push('', boolParse(), '', '');
-    L.push('def load(path):', '    df = pd.read_csv(path)', '    for c in DATES + ([TIME] if TIME else []):', '        df[c] = pd.to_datetime(df[c], errors="coerce")', '    return df', '', '');
+    L.push('def load(path):', READ.lines, '    for c in DATES + ([TIME] if TIME else []):', '        df[c] = pd.to_datetime(df[c], errors="coerce"' + READ.dates + ')', '    return df', '', '');
     L.push('def add_features(df):', '    """Feature development. Runs on training data and on new data alike, so it never reads the target."""', '    df = df.copy()');
     L.push('    for c in NUMERIC:', '        df[c] = pd.to_numeric(df[c], errors="coerce")');
     L.push('    for c in BOOLEAN:', '        df[c] = df[c].astype(str).str.strip().str.lower().map(TRUTHY)');
@@ -2645,8 +2687,9 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     var P = ['"""Predictions for new rows with the model from train.py.', '', '    python predict.py new.csv [predictions.csv]', '',
       'new.csv needs the same columns as ' + spec.file + ' (the target column may be missing).', '"""',
       'import sys', '', 'import joblib', 'import numpy as np', 'import pandas as pd', '',
-      'from train import add_features, load' + (clf ? '' : ', predict_rows'), '', '',
-      'def main(path, out="predictions.csv"):', '    bundle = joblib.load("model.joblib")', '    df = load(path)', '    X = add_features(df)[bundle["features"]]', '    result = df.copy()'];
+      'from train import BOOLEAN, CATEGORICAL, DATES, NUMERIC, TEXT, TIME, add_features, load' + (clf ? '' : ', predict_rows'), '',
+      'NEEDED = NUMERIC + BOOLEAN + CATEGORICAL + TEXT + DATES + ([TIME] if TIME else [])', '', ''].concat(needColumns(), [
+      'def main(path, out="predictions.csv"):', '    check_columns(path)', '    bundle = joblib.load("model.joblib")', '    df = load(path)', '    X = add_features(df)[bundle["features"]]', '    result = df.copy()']);
     if (clf) {
       P.push('    model, encoder = bundle["model"], bundle["encoder"]');
       P.push('    result["prediction"] = encoder.inverse_transform(np.asarray(model.predict(X)).ravel().astype(int))');
@@ -2673,7 +2716,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     return L.concat(extra || []);
   }
   function fcLoad(statics) {
-    return ['def load(path):', '    df = pd.read_csv(path)', '    df[TIME] = pd.to_datetime(df[TIME], errors="coerce")', '    df = df.dropna(subset=[TIME])',
+    return ['def load(path):', READ.lines, '    df[TIME] = pd.to_datetime(df[TIME], errors="coerce"' + READ.dates + ')', '    df = df.dropna(subset=[TIME])',
       '    if TARGET in df:', '        df[TARGET] = pd.to_numeric(df[TARGET], errors="coerce")',
       '    for c in KNOWN + PAST:', '        if c in df:', '            df[c] = df[c].astype(str).str.strip().str.lower().map(TRUTHY) if c in BOOLEAN else pd.to_numeric(df[c], errors="coerce")',
       '    for c in GROUPS' + (statics ? ' + STATIC' : '') + ':', '        if c in df:', '            df[c] = df[c].fillna("NA").astype(str)',
@@ -3201,7 +3244,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     return dates.length;
   }
   function unsupLoad(hasDates) {
-    var L = ['def load(path):', '    df = pd.read_csv(path)', '    for c in DATES:', '        df[c] = pd.to_datetime(df[c], errors="coerce")', '    return df', '', '',
+    var L = ['def load(path):', READ.lines, '    for c in DATES:', '        df[c] = pd.to_datetime(df[c], errors="coerce"' + READ.dates + ')', '    return df', '', '',
       'def add_features(df):', '    """Types and calendar parts. Runs on training data and on new rows alike."""', '    df = df.copy()',
       '    for c in NUMERIC:', '        df[c] = pd.to_numeric(df[c], errors="coerce")', '    for c in BOOLEAN:', '        df[c] = df[c].astype(str).str.strip().str.lower().map(TRUTHY)',
       '    for c in CATEGORICAL:', '        df[c] = df[c].fillna("NA").astype(str)'];
@@ -3281,12 +3324,13 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       '    joblib.dump({"model": model, "features": FEATURES, "threshold": threshold}, "model.joblib")',
       '    print("\\nWrote anomalies.csv (most unusual first) and model.joblib. Next: python predict.py new.csv")', '', '', 'if __name__ == "__main__":', '    main()', '');
     var P = ['"""Score new rows with the detector from train.py.', '', '    python predict.py new.csv [predictions.csv]', '', 'new.csv needs the same columns as ' + spec.file + '.', '"""',
-      'import sys', '', 'import joblib', '', 'from train import add_features, anomaly_score, load', '', '',
-      'def main(path, out="predictions.csv"):', '    bundle = joblib.load("model.joblib")', '    df = load(path)',
+      'import sys', '', 'import joblib', 'import pandas as pd', '', 'from train import BOOLEAN, CATEGORICAL, DATES, NUMERIC, add_features, anomaly_score, load', '',
+      'NEEDED = NUMERIC + BOOLEAN + CATEGORICAL + DATES', '', ''].concat(needColumns(), [
+      'def main(path, out="predictions.csv"):', '    check_columns(path)', '    bundle = joblib.load("model.joblib")', '    df = load(path)',
       '    scores = anomaly_score(bundle["model"], add_features(df)[bundle["features"]])',
       '    result = df.assign(anomaly_score=scores, is_anomaly=scores >= bundle["threshold"])', '    result.to_csv(out, index=False)',
       '    print(f"Scored {len(result):,} rows, {int(result.is_anomaly.sum()):,} flagged -> {out}")', '', '',
-      'if __name__ == "__main__":', '    if len(sys.argv) < 2:', '        sys.exit("usage: python predict.py new.csv [predictions.csv]")', '    main(*sys.argv[1:3])', ''];
+      'if __name__ == "__main__":', '    if len(sys.argv) < 2:', '        sys.exit("usage: python predict.py new.csv [predictions.csv]")', '    main(*sys.argv[1:3])', '']);
     return { train: L.join('\n'), predict: P.join('\n'), requirements: req(m, ['joblib>=1.3', 'scikit-learn>=1.4'], tuned) };
   }
 
@@ -3302,7 +3346,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       'GROUPS = ' + pyList(d.groups, 9) + '  # one series per group; [] = a single series',
       'SEASON = ' + f.season + '  # season length for ' + f.name.toLowerCase() + ' data', 'Z = 3.5  # flag when |robust z| is above this', 'SERIES = GROUPS or ["_series"]');
     if (spec.tune) L.push('# Cross-validated tuning: not available here (no labels to score against). Lower Z to flag more.');
-    L.push('', '', 'def load(path):', '    df = pd.read_csv(path)', '    df[TIME] = pd.to_datetime(df[TIME], errors="coerce")', '    df[TARGET] = pd.to_numeric(df[TARGET], errors="coerce")',
+    L.push('', '', 'def load(path):', READ.lines, '    df[TIME] = pd.to_datetime(df[TIME], errors="coerce"' + READ.dates + ')', '    df[TARGET] = pd.to_numeric(df[TARGET], errors="coerce")',
       '    for c in GROUPS:', '        df[c] = df[c].fillna("NA").astype(str)', '    if not GROUPS:', '        df["_series"] = "all"',
       '    return df.dropna(subset=[TIME]).sort_values(SERIES + [TIME]).reset_index(drop=True)', '', '',
       'def detect(s):', '    """One series -> expected value, robust z-score and flag for every row."""',
@@ -3394,9 +3438,10 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       '    joblib.dump({"prep": prep, "assigner": assigner, "features": FEATURES, "params": params}, "model.joblib")',
       '    print("\\nWrote clusters.csv and model.joblib. Next: python predict.py new.csv")', '', '', 'if __name__ == "__main__":', '    main()', '');
     var P = ['"""Assign new rows to the clusters found by train.py.', '', '    python predict.py new.csv [predictions.csv]', '', 'new.csv needs the same columns as ' + spec.file + '.', '"""',
-      'import sys', '', 'import joblib', '', 'from train import add_features, load', '', '',
-      'def main(path, out="predictions.csv"):', '    bundle = joblib.load("model.joblib")', '    df = load(path)',
-      '    Z = bundle["prep"].transform(add_features(df)[bundle["features"]])', '    result = df.assign(cluster=bundle["assigner"].predict(Z))'];
+      'import sys', '', 'import joblib', 'import pandas as pd', '', 'from train import BOOLEAN, CATEGORICAL, DATES, NUMERIC, add_features, load', '',
+      'NEEDED = NUMERIC + BOOLEAN + CATEGORICAL + DATES', '', ''].concat(needColumns(), [
+      'def main(path, out="predictions.csv"):', '    check_columns(path)', '    bundle = joblib.load("model.joblib")', '    df = load(path)',
+      '    Z = bundle["prep"].transform(add_features(df)[bundle["features"]])', '    result = df.assign(cluster=bundle["assigner"].predict(Z))']);
     if (m.slug === 'gmm') P.push('    proba = bundle["assigner"].predict_proba(Z)  # soft memberships', '    for k in range(proba.shape[1]):', '        result[f"p_cluster_{k}"] = proba[:, k]');
     P.push('    result.to_csv(out, index=False)', '    print(f"Assigned {len(result):,} rows -> {out}")', '', '',
       'if __name__ == "__main__":', '    if len(sys.argv) < 2:', '        sys.exit("usage: python predict.py new.csv [predictions.csv]")', '    main(*sys.argv[1:3])', '');
@@ -3408,6 +3453,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     spec = RI.cleanSpec(spec);
     var m = RI.MODEL[slug], d = RI.derive(spec);
     if (!m) return null;
+    READ = readOpts(spec);
     title = title || (m.name + ' for ' + (spec.task === 'cluster' ? 'segments' : spec.task === 'anomaly' && !d.target ? 'unusual rows' : d.target || 'your target'));
     if (m.tmpl === 'tab') return spec.task === 'forecast' ? genTabForecast(spec, m, d, title) : genTab(spec, m, d, title);
     if (m.tmpl === 'torch') return genTorch(spec, m, d, title);

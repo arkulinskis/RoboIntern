@@ -3,6 +3,7 @@
     node tools/testing/codegen/gen.js <outdir> [slug ...]
     <python with the ML libraries> tools/testing/codegen/run.py <outdir> [--nb] [name-filter ...]
 
+--own = the folders written by xray.js, which bring their own data files (<file>.csv and new.csv).
 --nb also runs each notebook.ipynb (its code cells as one script, %pip lines skipped). Tuned listings run with
 TUNE_TRIALS = 3 (and TUNE_EPOCHS = 2) so the search stays quick.
 
@@ -123,17 +124,23 @@ def main():
             print("SKIP %-28s (missing %s)" % (d.name, ", ".join(missing)), flush=True)
             continue
         over_time = spec["task"] == "forecast" or (spec["task"] == "anomaly" and any(c["role"] == "time" for c in spec["columns"]))
-        df, new = forecast(spec) if over_time else tabular(spec)
-        if new is None and spec["task"] == "anomaly" and "predict.py new.csv" in (d / "predict.py").read_text(encoding="utf-8"):
+        if "--own" in sys.argv:  # folders from xray.js bring their own data file (and new.csv)
+            df, new = None, (d / "new.csv").exists() or None
+        else:
+            df, new = forecast(spec) if over_time else tabular(spec)
+        if df is not None and new is None and spec["task"] == "anomaly" and "predict.py new.csv" in (d / "predict.py").read_text(encoding="utf-8"):
             new = df.head(25)  # a row detector on time-stamped data still scores new rows
         for f in ("train.py", "predict.py"):  # quick searches in tests
             t = (d / f).read_text(encoding="utf-8")
             t = re.sub(r"TUNE_TRIALS = \d+", "TUNE_TRIALS = 3", t)
             t = re.sub(r"TUNE_EPOCHS = \d+", "TUNE_EPOCHS = 2", t)
             (d / f).write_text(t, encoding="utf-8")
-        df.to_csv(d / "data.csv", index=False)
         args = []
-        if new is not None:
+        if df is None:
+            args = ["new.csv"] if new else []
+        else:
+            df.to_csv(d / "data.csv", index=False)
+        if df is not None and new is not None:
             new.to_csv(d / "new.csv", index=False)
             args = ["new.csv"]
         code, log, secs = run([sys.executable, "train.py"], d, 900)

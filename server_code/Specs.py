@@ -2,8 +2,9 @@
 
 A spec never holds sample values: only column names, their types and roles, and the task settings.
     {"columns": [{"name", "type", "role", "key", "known"}], "task", "freq", "horizon", "rows",
-     "weights": {"acc", "interp", "speed"}, "intervals", "missing", "tune", "file"}
-Kept in step with RI.cleanSpec in web/pages/_engine.html.
+     "weights": {"acc", "interp", "speed"}, "intervals", "missing", "tune", "file", "read"}
+read = how to open a file that isn't a plain comma CSV (separator, decimal comma, encoding, blank marks) or None.
+Kept in step with RI.cleanSpec in theme/assets/ri-engine.js.
 """
 import re
 
@@ -53,7 +54,29 @@ def clean_spec(spec):
             "rows": spec.get("rows") if spec.get("rows") in ROWS else "m",
             "weights": {k: round(_num(w.get(k), 0, 1, 1 / 3.0), 4) for k in ("acc", "interp", "speed")},
             "intervals": bool(spec.get("intervals")), "missing": bool(spec.get("missing")), "tune": bool(spec.get("tune")),
-            "file": C.text(spec.get("file"), 120) or "data.csv"}
+            "file": C.text(spec.get("file"), 120) or "data.csv", "read": clean_read(spec.get("read"))}
+
+
+def clean_read(r):
+    """How to read the file when it isn't a plain comma CSV (same rules as RI.cleanRead), or None."""
+    if not isinstance(r, dict):
+        return None
+    out = {}
+    if r.get("sep") in (";", "\t", "|", "ws"):
+        out["sep"] = r["sep"]
+    if r.get("dec") == ",":
+        out["dec"] = ","
+    if r.get("enc") in ("cp1252", "utf-16"):
+        out["enc"] = r["enc"]
+    if r.get("dayfirst"):
+        out["dayfirst"] = True
+    if r.get("dedupe"):
+        out["dedupe"] = True
+    for key, most in (("na", 8), ("money", 60)):
+        items = [x[:120] for x in (r.get(key) if isinstance(r.get(key), list) else []) if isinstance(x, str) and x][:most]
+        if items:
+            out[key] = items
+    return out or None
 
 
 def clean_files(files):
