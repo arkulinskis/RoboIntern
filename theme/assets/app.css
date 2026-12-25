@@ -1512,3 +1512,11 @@ a.ui-card.nb-hunt { display: block; text-decoration: none; color: inherit !impor
 .modal-footer > .btn, .anvil-alert-footer-button-panel button { font: 600 .95rem/1.2 var(--font-body); min-height: 42px; padding: 9px 18px; border-radius: 99px; border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-ink); cursor: pointer; }
 .modal-footer > .btn:last-child, .anvil-alert-footer-button-panel > :last-child button { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-brand-ink); }
 .lb-lean { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Read my results and Admin: the same open pages */
+.rs-grid { gap: 26px 52px; }
+.rs-side { gap: 26px; }
+.rs-side .ui-card { background: none; border: 0; border-top: 2px solid var(--c-ink); border-radius: 0; padding: 14px 0 0; }
+.rs-main .ui-empty { border: 0; border-top: 1px solid var(--c-line); background: none; border-radius: 0; text-align: left; padding: 26px 0; justify-items: start; }
+.ad-stats { gap: 0 32px; }
+.ui-card.ad-stat { background: none; border: 0; border-top: 2px solid var(--c-ink); border-radius: 0; padding: 14px 0 20px; }
+.ui-card.lh-round, .ui-card.lh-done { background: none; border: 0; border-top: 2px solid var(--c-ink); border-radius: 0; padding: 24px 0; }
