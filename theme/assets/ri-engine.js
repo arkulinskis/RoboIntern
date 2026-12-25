@@ -2077,6 +2077,8 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     var time = cols.filter(function (c) { return c.type === 'datetime'; })[0];
     if (time && RX.time.test(time.name)) time.role = 'time';
     var tgt = cols.filter(function (c) { return c.role === 'feature' && RX.target.test(c.name); }).pop();
+    var last = cols[cols.length - 1];  // species, quality_band, risk_class at the end of the table: classes to predict
+    if (!tgt && last && last.role === 'feature' && /(^|_)(species|class|label|band|grade|quality|outcome|result|category|status|diagnosis|segment)$/i.test(last.name)) tgt = last;
     if (!tgt) tgt = cols.filter(function (c) { return c.role === 'feature' && (c.type === 'numeric' || c.type === 'boolean'); }).pop();
     if (tgt) tgt.role = 'target';
     // A series id only makes sense when forecasting a number over time; take at most one, preferring "*_id" names.
