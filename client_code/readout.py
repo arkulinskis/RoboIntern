@@ -175,6 +175,31 @@ def parse(text):
         m["noise"] = _f(nz.group(1)) if nz else 0
     grab("silhouette", r"^\s+silhouette\s+" + NUM)
     grab("davies", r"^\s*Davies-Bouldin\s+" + NUM)
+    # the baseline race, the cost of the mistakes and the errors by group (round 2 of the listings)
+    hit = _search(r"^Baseline race \((\d+) ([^,]+),\s*(.+?), (lower|higher) is better\):", t)
+    if hit:
+        race: dict = {"folds": int(hit.group(1)), "metric": hit.group(3), "rows": []}
+        for name in ("lazy guess", "simple model", "this model"):
+            row = _search(r"^  " + name + r"\s+" + NUM + r"\s+\+/-\s*" + NUM, t)
+            if row:
+                race["rows"].append({"who": name, "mean": _f(row.group(1)), "sd": _f(row.group(2))})
+        gain = _search(r"^  real gain\s+" + NUM + r"\s+\(" + NUM + "%; " + NUM + "% to " + NUM + r"% across the [a-z-]+; better in (\d+) of (\d+)\)", t)
+        if gain:
+            race["gain"], race["low"], race["top"] = _f(gain.group(2)), _f(gain.group(3)), _f(gain.group(4))
+            race["wins"], race["of"] = int(gain.group(5)), int(gain.group(6))
+            m["race"] = race
+            m["found"] += 1
+    grab("cost", r"^\s*cost per 100 rows\s+" + NUM)
+    hit = grab("cut", r"^\s*cut-off\s+" + NUM + r"\s+\(answer '([^']*)'")
+    if hit:
+        m["cut_for"] = hit.group(2)
+    hit = grab("misses", r"^\s*misses\s+([\d,]+) of ([\d,]+), false alarms ([\d,]+) of ([\d,]+)")
+    if hit:
+        m["miss_of"], m["alarms"], m["alarm_of"] = _f(hit.group(2)), _f(hit.group(3)), _f(hit.group(4))
+    grab("shift", r"^\s*shift\s+" + NUM)
+    m["groups_checked"] = _groups(t)
+    if m["groups_checked"]:
+        m["found"] += 1
     # tuning: the best cross-validated score
     hit = _search(r"best CV (\w+)\s+" + NUM + r" after (\d+) trials", t)
     if hit:
@@ -192,6 +217,36 @@ def parse(text):
             m["found"] += 1
     m["kind"] = _kind(m)
     return m
+
+
+def _groups(t):
+    """'Errors by group' as [{column, what, gap, a, b, chance, small, unit}] (one per block of the printout)."""
+    at = t.find("\nErrors by group (")
+    if at < 0:
+        return []
+    out, cur = [], None
+    for line in t[at + 1:].split("\n")[1:]:
+        if not line.strip() or not line.startswith("  "):
+            break
+        head = re.match(r"^  (\S.*), (wrong answers|missed among real '.*'|false alarms among real '.*'|typical miss|too high.*):$", line)
+        if head:
+            cur = {"column": head.group(1), "what": head.group(2), "gap": None, "small": [], "groups": 0}
+            out.append(cur)
+            continue
+        if cur is None:
+            continue
+        few = re.match(r"^    (.*?)\s+too few rows to say", line)
+        if few:
+            cur["small"].append(few.group(1))
+            continue
+        gap = re.match(r"^    gap " + NUM + r"( points)? between (.+) \(" + NUM + " to " + NUM + r"\): (.*)$", line)
+        if gap:
+            cur["gap"], cur["points"] = _f(gap.group(1)), bool(gap.group(2))
+            cur["between"], cur["chance"] = gap.group(3), "could be" in gap.group(6)
+            continue
+        if re.search(r"\sn [\d,]+$", line):
+            cur["groups"] += 1
+    return out
 
 
 def _kind(m):
@@ -238,6 +293,45 @@ def read(m, ctx=None):
                          "(recorded after the outcome, or computed from the target), or the same customer, patient or "
                          "machine sits in both training and testing. Run the leak check before you trust it.",
                          LEAK_HREF, "Open the Lab's leak check"))
+    # ---- the baseline race: the most honest number of the printout
+    race = m.get("race")
+    if race and not too:
+        span = "%+.0f%% to %+.0f%% across the folds, better in %d of %d" % (race["low"], race["top"], race["wins"], race["of"])
+        simple = [r for r in race["rows"] if r["who"] == "simple model"]
+        mine = [r for r in race["rows"] if r["who"] == "this model"]
+        if race["gain"] <= 2 or race["wins"] * 2 <= race["of"]:
+            out.append(_item("bad", "No real gain over the lazy guess (%+.0f%%)" % race["gain"],
+                             "On the same rows the model does about as well as a guess that takes no work: %s. The columns may "
+                             "not hold the answer; another model won't change that." % span, "#lab", "Back to the Lab"))
+        elif race["wins"] < race["of"]:
+            out.append(_item("warn", "A gain that comes and goes (%+.0f%%)" % race["gain"],
+                             "It beats the lazy guess on average, but not every time: %s. More rows make this steadier." % span,
+                             "#lab", "Back to the Lab"))
+        else:
+            out.append(_item("good", "Real gain over the lazy guess: %+.0f%%" % race["gain"],
+                             "Measured on the same rows, %s." % span, "#atlas/validation/kfold", "Atlas: k-fold"))
+        if simple and mine and simple[0]["mean"] is not None and mine[0]["mean"] is not None:
+            up = "higher" if re.search("AUC|accuracy", race["metric"]) else "lower"
+            better = simple[0]["mean"] >= mine[0]["mean"] if up == "higher" else simple[0]["mean"] <= mine[0]["mean"]
+            if better:
+                out.append(_item("warn", "The simple model is at least as good", "In the race the plain straight-line model scored "
+                                 "%s and this one %s (%s, %s is better). Take the simple one: it is easier to explain and to keep "
+                                 "running." % (_short(simple[0]["mean"]), _short(mine[0]["mean"]), race["metric"], up),
+                                 "#lab", "Pick it in the Lab"))
+    # ---- errors by group
+    for g in m.get("groups_checked") or []:
+        if g.get("gap") is not None and not g.get("chance") and not g["what"].startswith("too high"):
+            out.append(_item("warn", "Errors differ by %s" % g["column"],
+                             "%s: a gap of %s between %s, probably more than chance. It can come from fewer examples of a group, a "
+                             "column that means something else for them, or a real difference. Look before you decide; this is a "
+                             "question, not a verdict." % (g["what"][0].upper() + g["what"][1:], _short(g["gap"]) + (" points" if g.get("points") else ""),
+                                                          g["between"]), "#lab", "Back to the Lab"))
+    small = []
+    for g in m.get("groups_checked") or []:
+        small += [s for s in g["small"] if s not in small]
+    if small:
+        out.append(_item("info", "Too few rows to judge: " + ", ".join(small[:4]), "Errors in these groups may be high or low; "
+                         "nobody can tell from this file. Collect more rows of them before you rely on the model there."))
     # ---- regression / forecast skill
     sk = m.get("skill")
     if sk is not None and not too:
@@ -445,6 +539,10 @@ def headline(m, items, ctx=None):
             return {"level": "bad", "title": "Suspiciously good: run the leak check first",
                     "text": "A near-perfect score on real data is almost always a leak, not a breakthrough."}
     kind = m["kind"]
+    race = m.get("race")
+    if race and (race["gain"] <= 2 or race["wins"] * 2 <= race["of"]):
+        return {"level": "bad", "title": "No real gain over the lazy guess",
+                "text": "%+.0f%% on average, better in %d of %d folds." % (race["gain"], race["wins"], race["of"])}
     if kind == "classification":
         if any(t.startswith("Mostly predicts the majority") for t in titles):
             return {"level": "bad", "title": "Mostly predicts the majority class",

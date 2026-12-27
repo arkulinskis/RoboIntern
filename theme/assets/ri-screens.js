@@ -88,6 +88,7 @@
       var task = same ? old.task : RI.inferTask(cols);
       st.spec = RI.cleanSpec({ columns: cols, task: task, freq: old ? old.freq : 'D', horizon: old ? old.horizon : 14, rows: old ? old.rows : 'm',
         weights: old ? old.weights : DEFAULT_W, intervals: old ? old.intervals : false, missing: old ? old.missing || cols.some(function (c) { return c.missing; }) : cols.some(function (c) { return c.missing; }),
+        judge: old ? old.judge : null, fair: old ? old.fair : null,
         file: old ? old.file : 'data.csv', read: p.delim === ';' || p.delim === '|' ? { sep: p.delim } : null });
       st.spec.columns.forEach(function (c, i) { c.missing = cols[i].missing; });
     }
@@ -97,13 +98,15 @@
       '<h1>The Lab: describe your data. <em>Get the model, and the code.</em></h1>' +
       '<p class="muted">Drop a CSV or paste its header row. Mark what to predict and which drivers matter. The ranking and the Python update as you go. ' +
       'Your data never leaves this browser.</p></header>' +
-      '<section class="lb-sec lb-first" data-s1></section>' +
+      '<div data-task-bar></div><section class="lb-sec lb-first" data-s1></section>' +
       '<section class="lb-machine" aria-label="Your columns on their way through the model"><div class="lb-stage" data-stage></div><div class="lb-journey" data-journey aria-live="polite"></div></section>' +
       '<div class="lb-grid"><div class="lb-mainc">' +
-        '<section class="lb-sec" data-s2></section><section class="lb-sec lb-task" data-s3></section></div>' +
+        '<section class="lb-sec" data-s2></section><section class="lb-sec lb-task" data-s3></section>' +
+        '<section class="lb-sec lb-judge" data-judge id="cost"></section><section class="lb-sec lb-size" data-size id="enough"></section></div>' +
         '<aside class="lb-side"><section class="lb-sec" data-s4></section></aside></div>' +
       '<section class="lb-sec" data-s5></section><section class="lb-sec lb-pack" data-s6 id="pack"></section></div>';
-    var S1 = view.querySelector('[data-s1]'), S2 = view.querySelector('[data-s2]'), S3 = view.querySelector('[data-s3]'), S4 = view.querySelector('[data-s4]'), S5 = view.querySelector('[data-s5]'), S6 = view.querySelector('[data-s6]'), STAGE = view.querySelector('[data-stage]'), JOURNEY = view.querySelector('[data-journey]');
+    var S1 = view.querySelector('[data-s1]'), S2 = view.querySelector('[data-s2]'), S3 = view.querySelector('[data-s3]'), S4 = view.querySelector('[data-s4]'), S5 = view.querySelector('[data-s5]'), S6 = view.querySelector('[data-s6]'), STAGE = view.querySelector('[data-stage]'), JOURNEY = view.querySelector('[data-journey]'), JUDGE = view.querySelector('[data-judge]'), SIZE = view.querySelector('[data-size]'), BAR = view.querySelector('[data-task-bar]');
+    var race = { key: '', data: null, busy: false }, gone = false;
 
     function drawS1() {
       S1.innerHTML = '<div class="lb-in"><div><h2><span class="ri-sec">§1</span>Your data</h2>' +
@@ -140,7 +143,7 @@
         (all.length > list.length ? '<button type="button" class="lb-leak-undo" data-dq-reset>' + (all.length - list.length) + ' set aside, show again</button>' : '') +
         '<p class="small muted">Leaks found in the values are listed in the Leak check under §2.</p>';
     }
-    function openFile(file) {
+    function openFile(file, preset) {   // preset: {target, time, group, task} of a class or challenge dataset
       if (!file) return;
       drawXray(0);
       RI.xray.read(file, function (p) { var b = S1.querySelector('[data-xray] progress'); if (b) b.value = p; }).then(function (p) {
@@ -149,6 +152,7 @@
         st = blankState(); st.xray = p.id; st.spec = RI.xray.spec(p, keep);
         st.text = p.head.map(function (h) { return /[",;\t|]/.test(h) ? '"' + h.replace(/"/g, '""') + '"' : h; }).join(',');  // the header only: values are never kept
         st.spec.columns.forEach(function (c, i) { c.missing = p.columns[i].blank > 0; });
+        if (preset) { st.spec.columns.forEach(function (c) { var is = c.name === preset.target ? 'target' : c.name === preset.time ? 'time' : c.name === preset.group ? 'group' : c.role === 'target' ? 'feature' : ''; if (is) c.role = is; if (is === 'group' && c.type === 'id') c.type = 'categorical'; }); if (preset.task) st.spec.task = preset.task; if (preset.freq) st.spec.freq = preset.freq; if (preset.horizon) st.spec.horizon = preset.horizon; }
         parsed = { delim: p.delim, rows: 0 }; looking = ''; drawAll();
         var h = S1.querySelector('.lb-xhead h3'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
         if (innerWidth < 900) S1.querySelector('[data-xray]').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -312,8 +316,9 @@
       }
       var list = st.showAll ? recs : recs.slice(0, 7);
       S4.innerHTML = '<h2><span class="ri-sec">§4</span>Ranking</h2>' +
-        '<div class="lb-formula ri-tex">' + RI.tex('S(m) = 20\\,\\mathbf w^{\\top}\\!(p_m, q_m, r_m) + \\textstyle\\sum_k \\delta_k(m)', false) + '</div>' +
-        '<p class="muted small" style="margin-top:-6px">p = accuracy potential, q = interpretability, r = speed (each 1 to 5), plus the adjustments δ for your data.</p>' +
+        '<details class="lb-more-of"><summary>How the score is made</summary><div class="lb-formula ri-tex">' + RI.tex('S(m) = 20\\,\\mathbf w^{\\top}\\!(p_m, q_m, r_m) + \\textstyle\\sum_k \\delta_k(m)', false) + '</div>' +
+        '<p class="muted small" style="margin-top:-6px">p = accuracy potential, q = interpretability, r = speed (each 1 to 5), plus the adjustments δ for your data.</p></details>' +
+        raceHtml() + '<h3 class="lb-ranks-h">Models that fit</h3>' +
         '<div class="lb-ranks">' + list.map(function (r, i) {
           var on = r.model.slug === st.pick;
           return '<button type="button" class="lb-rank' + (on ? ' on' : '') + '" data-pick="' + r.model.slug + '" aria-pressed="' + on + '"><span class="lb-rk">' + (recs.indexOf(r) + 1) + '</span>' +
@@ -341,16 +346,110 @@
       S5.innerHTML = '<div class="lb-code-head"><div><span class="ri-sec">§5</span><span class="ri-listing-no">Listing</span><h2>' + esc(m.name) + ' for ' + what + '</h2></div>' +
         '<div class="ui-row"><a class="ui-btn sm" href="#atlas/model/' + m.slug + '" data-go="atlas/model/' + m.slug + '">' + UI.icon('book') + '<span>About ' + esc(m.short) + '</span></a>' +
         '<button type="button" class="ui-btn sm primary" data-save-snippet>' + UI.icon('save') + '<span>Save to notebook</span></button></div></div>' +
-        tuneNote + RI.codeBlock(files, st.file) +
+        tuneNote + pickHtml() + RI.codeBlock(files, st.file) +
         '<div class="lb-take"><div><h3>Run it now</h3><p>All files in one download. No data at hand, or not allowed to share it? Take made-up rows that match your columns and try the code today.</p></div>' +
-        '<div class="ui-row"><button type="button" class="ui-btn primary" data-zip>' + UI.icon('download') + '<span>Download the code (.zip)</span></button><button type="button" class="ui-btn" data-zip="data">' + UI.icon('database') + '<span>Code and made-up data</span></button></div></div>' +
+        '<div class="ui-row"><button type="button" class="ui-btn primary" data-zip>' + UI.icon('download') + '<span>Download the code (.zip)</span></button><button type="button" class="ui-btn" data-zip="data">' + UI.icon('database') + '<span>Code and made-up data</span></button><button type="button" class="ui-btn" data-ipynb>' + UI.icon('notebook') + '<span>Jupyter notebook</span></button></div></div>' +
+        '<details class="lb-more-of"><summary>Open the notebook in Google Colab</summary><ol><li>Download the Jupyter notebook above.</li><li>Go to <a href="https://colab.research.google.com" target="_blank" rel="noopener">colab.research.google.com</a>, choose Upload, and pick the file.</li><li>Run the cells from the top. The third one asks for your data file.</li></ol><p class="muted">We upload nothing. In Colab your file goes to a computer at Google, so keep data you may not share on your own machine: the same notebook runs in Jupyter or VS Code.</p></details>' +
         '<p class="lb-run">$ pip install -r requirements.txt &nbsp;&amp;&amp;&nbsp; python train.py &nbsp;&amp;&amp;&nbsp; python predict.py' + (sp.task === 'forecast' || m.tmpl === 'anomts' ? '' : ' new.csv') + '</p>' +
-        '<p class="lb-results"><a href="#results" data-results>Ran it? Paste what train.py printed <span aria-hidden="true">→</span></a> <span class="muted">An honest verdict on your score, read in this browser.</span></p>';
+        '<p class="lb-results"><a href="#results" data-results>Ran it? Paste what train.py printed <span aria-hidden="true">→</span></a> <span class="muted">An honest verdict on your score, read in this browser.</span></p>' +
+        '<p class="lb-results"><button type="button" class="lb-ok" data-card>Make a one-page model card</button> <span class="muted">What it does, how good it is and where it fails, for someone who doesn\'t code.</span></p>';
+    }
+
+    /* What does a wrong answer cost? (RI.judgeOf / RI.judgeText) and errors by group (spec.fair). The answers go into train.py. */
+    function drawJudge() {
+      var sp = spec(), prob = sp && RI.problem(sp), jt = sp && !prob && RI.judgeText(sp, xr());
+      JUDGE.hidden = !jt; if (!jt) { JUDGE.innerHTML = ''; return; }
+      var j = sp.judge || {}, a = RI.answers(sp, xr()), num = function (k, v, label) { return '<label>' + label + '<input type="number" min="0.01" max="1000000" step="any" inputmode="decimal" data-cost="' + k + '" value="' + (v || '') + '" placeholder="0"></label>'; };
+      var opt = function (v, text) { return '<button type="button" data-judge-is="' + v + '" class="' + ((j.miss || j.count || (sp.task === 'multiclass' ? 'classes' : 'even')) === v ? 'on' : '') + '">' + text + '</button>'; }, ask;
+      if (sp.task === 'binary') ask = '<div class="lb-costs">' + num('fp', j.fp, 'The model says <b>' + esc(a[1]) + '</b>, and it was <b>' + esc(a[0]) + '</b>') + num('fn', j.fn, 'The model says <b>' + esc(a[0]) + '</b>, and it was <b>' + esc(a[1]) + '</b>') + '</div>' +
+        '<p class="small muted">Dollars, minutes, or just 1 and 5: only the ratio counts.' + (sp.judge ? ' <button type="button" class="lb-ok" data-judge-is="none">Forget the costs</button>' : '') + '</p>';
+      else if (sp.task === 'multiclass') ask = '<div class="ui-seg" role="group" aria-label="What counts">' + opt('classes', 'Every class counts the same') + opt('rows', 'Every row counts the same') + '</div>';
+      else ask = '<div class="ui-seg" role="group" aria-label="Which miss hurts">' + opt('even', 'Every unit costs the same') + opt('big', 'Big misses hurt most') + opt('under', 'Too low is worse') + opt('over', 'Too high is worse') + '</div>' +
+        (j.miss === 'under' || j.miss === 'over' ? '<label class="lb-times">Being too ' + (j.miss === 'under' ? 'low' : 'high') + ' costs<input type="number" min="1.1" max="1000" step="any" inputmode="decimal" data-times value="' + j.times + '">times as much as being too ' + (j.miss === 'under' ? 'high' : 'low') + '</label>' : '');
+      var m = RI.MODEL[st.pick], tab = m && (m.tmpl === 'tab' || (sp.task === 'forecast' && m.tmpl !== 'torch' && m.tmpl !== 'fm'));
+      JUDGE.innerHTML = '<h2>What does a wrong answer cost?</h2><p class="lb-lead">The best metric follows from it, and so does the point where the model should say yes.</p>' + ask +
+        '<div class="lb-verdict" aria-live="polite"><p><b>Judge it by ' + esc(jt.metric) + '.</b> ' + esc(jt.why) + '</p>' + (jt.rule ? '<p>' + esc(jt.rule) + '</p>' : '') +
+        '<p class="small"><a href="#atlas/metric/' + jt.slug + '">' + (jt.metric.indexOf('Cost') === 0 ? 'More about scores for rare answers' : 'More about this score') + '</a>' + (tab ? ' <span class="muted">Already in train.py below.</span>' : ' <span class="muted">This listing compares with the lazy guess only; pick a tabular model to have it use your costs.</span>') + '</p></div>' + fairHtml(sp);
+    }
+    function fairHtml(sp) {
+      if (!RI.fairable(sp)) return '';
+      var cols = sp.columns.filter(function (c) { return c.role !== 'target' && c.type !== 'text' && c.type !== 'datetime' && c.type !== 'id'; }), on = (sp.fair || []).filter(function (n) { return cols.some(function (c) { return c.name === n; }); });
+      if (!cols.length) return '';
+      var x = xr(), rows = '';
+      if (on.length && x) rows = on.map(function (n) {
+        var v = RI.xray._.values(x, n, 'categorical'), col = x.columns[x.head.indexOf(n)], k = {}, tot = 0; if (!v) return '';
+        if (col && col.type === 'numeric' && col.distinct > 12) return '<p class="small"><code>' + esc(n) + '</code> is a number with many values: the code makes four equal bands of it.</p>';
+        v.forEach(function (y) { if (y !== null) { k[y] = (k[y] || 0) + 1; tot++; } });
+        return '<p class="small"><code>' + esc(n) + '</code> in the test rows: ' + Object.keys(k).sort(function (a, b) { return k[b] - k[a]; }).slice(0, 8).map(function (g) { var t = Math.round(k[g] / tot * x.rows * 0.2); return esc(g) + ' <b' + (t < 30 ? ' class="lb-few"' : '') + '>' + (t < 30 ? 'about ' + t + ', too few to say' : 'about ' + RI.xray.fmt(t)) + '</b>'; }).join(' · ') + '</p>';
+      }).join('');
+      return '<div class="lb-fair"><h3>Does it work equally well for everyone?</h3><p>Pick up to three columns that name a group: region, age band, sex, shop. They can be columns the model never sees. train.py then prints the errors for each group, how sure that number is, and which groups are too small to judge.</p>' +
+        '<div class="lb-samples" role="group" aria-label="Columns to compare">' + cols.slice(0, 40).map(function (c) { var y = on.indexOf(c.name) >= 0; return '<button type="button" class="lb-chip' + (y ? ' on' : '') + '" data-fair="' + esc(c.name) + '" aria-pressed="' + y + '"' + (!y && on.length >= 3 ? ' disabled' : '') + '>' + esc(c.name) + '</button>'; }).join('') + '</div>' + rows +
+        (on.length ? '<p class="small muted">A gap can come from the data, from fewer examples of a group, or from a real difference between groups. The code shows it and never says "fair": that is a decision for people. The names of these columns are kept only if you save the listing; what is in them stays on your computer.</p>' : '') + '</div>';
+    }
+
+    /* Is the data enough for this question? (RI.sizeUp) */
+    function drawSize() {
+      var sp = spec(), z = sp && RI.sizeUp(sp, xr(), st.pick); SIZE.hidden = !z; if (!z) { SIZE.innerHTML = ''; return; }
+      var bar = '';
+      if (z.have && z.need) { var top = Math.max(z.have, z.need[1]) * 1.15, w = function (v) { return Math.max(0.5, Math.min(100, 100 * Math.log(1 + v) / Math.log(1 + top))).toFixed(1); }; bar = '<div class="lb-need" role="img" aria-label="You have ' + RI.xray.fmt(z.have) + '. Asked for: ' + RI.xray.fmt(z.need[0]) + ' to ' + RI.xray.fmt(z.need[1]) + '"><i style="left:' + w(z.need[0]) + '%;right:' + (100 - w(z.need[1])).toFixed(1) + '%"></i><b style="left:' + w(z.have) + '%"></b></div><p class="lb-need-key small muted">' + '<span><b></b>yours: ' + RI.xray.fmt(z.have) + '</span><span><i></i>asked for: ' + RI.xray.fmt(z.need[0]) + ' to ' + RI.xray.fmt(z.need[1]) + ' ' + esc(z.unit) + '</span></p>'; }
+      SIZE.innerHTML = '<h2>Is it enough data?</h2><div class="lb-verdict is-' + z.level + '"><p><b>' + esc(z.title) + '.</b> ' + esc(z.text) + '</p>' + bar +
+        (z.tips.length ? '<p>What helps:</p><ul>' + z.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+        '<details class="lb-more-of"><summary>Where the numbers come from</summary><p>' + esc(z.rule) + '</p>' + (z.source ? '<p>Source: <a href="' + z.source.url + '" target="_blank" rel="noopener">' + esc(z.source.name) + '</a>.</p>' : '') + '</details>';
+    }
+
+    /* The baseline race on the dropped file (RI.race): three small models against the lazy guess, inside the browser. */
+    function raceKey() { var x = xr(), sp = spec(); return x && sp ? JSON.stringify([x.id, sp.task, sp.freq, sp.horizon, sp.judge, sp.read, sp.columns.map(function (c) { return [c.name, c.type, c.role, c.known]; })]) : ''; }
+    function raceHtml() {
+      var sp = spec(); if (!RI.judgeOf(sp)) return '';
+      var head = '<div class="lb-race"><h3>The lazy guess first</h3>';
+      if (!xr()) return head + '<p class="small muted">Drop your CSV and small models race the lazy guess right here. The code below runs the same race with ' + esc(RI.MODEL[st.pick].short) + '.</p></div>';
+      var d = race.key === raceKey() ? race.data : null;
+      if (!d) return head + '<p class="small muted">Racing small models on your rows…</p></div>';
+      if (!d.rows) return head + '<p class="small muted">' + (d.big ? 'This history is longer than the sample kept in the browser. train.py runs the race on all of it.' : d.failed ? 'The race could not run on these columns here. train.py runs it with the real model.' : 'Too few complete rows for a race here: at least 60 with an answer are needed.') + '</p></div>';
+      var u = { auc: 'ROC AUC, higher is better', bal: 'balanced accuracy, higher is better', acc: 'accuracy, higher is better', cost: 'cost per 100 rows, lower is better', mae: 'mean absolute error, lower is better', rmse: 'RMSE, lower is better', pin: 'cost per row, lower is better' }[d.kind], max = Math.max.apply(null, d.rows.map(function (r) { return r.mean; })) || 1;
+      var dg = function (v) { return Math.abs(v) >= 1000 ? RI.xray.fmt(Math.round(v)) : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3); }, g = d.gain, pc = function (v) { return (v > 0 ? '+' : '') + Math.round(100 * v) + '%'; }, good = g.mean > 0.02 && g.wins === d.folds, best = d.rows.filter(function (r) { return r.who === g.who; })[0];
+      return head + '<p class="small muted">' + u + '</p><table class="lb-race-t"><caption class="ui-sr">Baseline race on your rows</caption>' + d.rows.map(function (r) { return '<tr class="' + (r === best && good ? 'is-best' : r === d.rows[0] ? 'is-lazy' : '') + '"><th scope="row">' + esc(r.who) + '<span>' + esc(r.note) + '</span></th><td class="bar"><i style="width:' + (100 * r.mean / max).toFixed(1) + '%"></i></td><td>' + dg(r.mean) + '<span>± ' + dg(r.sd) + '</span></td></tr>'; }).join('') + '</table>' +
+        '<p class="small"><b>' + (good ? 'Real gain ' + pc(g.mean) + '</b> over the lazy guess, ' + pc(g.low) + ' to ' + pc(g.top) + ' across ' + d.folds + ' folds.' : 'No clear gain.</b> ' + esc(g.who) + ' beat the lazy guess in ' + g.wins + ' of ' + d.folds + ' folds. The columns may not hold the answer.') + ' <span class="muted">Small models on ' + RI.xray.fmt(d.n) + ' of your rows, tested on ' + esc(d.split) + ', in this browser. The code below runs it with the real one.</span></p></div>';
+    }
+    function runRace() {
+      var k = raceKey(), x = xr(), sp = spec(); if (!k || race.key === k || !RI.judgeOf(sp) || RI.problem(sp)) return;
+      race = { key: k, data: null };
+      setTimeout(function () {
+        if (race.key !== k || gone) return;
+        RI.race(x, RI.cleanSpec(sp), function () { return race.key !== k || gone; }).then(function (d) { if (race.key !== k || gone) return; race.data = d || { failed: true }; drawS4(); }, function (e) { if (race.key !== k || gone) return; race.data = { failed: true }; drawS4(); console.warn('race', e); });
+      }, 350);
+    }
+
+    /* About your pick (RI.explainPick): the reasons are in the person's own columns. */
+    function pickHtml() {
+      var e = RI.explainPick(spec(), st.pick, xr()); if (!e || e.verdict === 'task') return '';
+      if (e.verdict === 'top' && !e.points.length) return '';
+      return '<div class="lb-pick is-' + e.verdict + '"><h3>' + esc(e.title) + '</h3>' + (e.text ? '<p>' + esc(e.text) + '</p>' : '') + (e.points.length ? '<ul>' + e.points.map(function (p) { return '<li>' + p + '</li>'; }).join('') + '</ul>' : '') +
+        (e.better ? '<p class="lb-pick-act"><button type="button" class="ui-btn sm" data-pick="' + e.better.slug + '">Try ' + esc(e.better.name) + '</button>' + (e.better.why ? '<span class="muted small">' + esc(e.better.why) + '</span>' : '') + '</p>' : '') +
+        (xr() ? '' : '<p class="small muted">Drop your CSV above and this looks at the values too, not only at the column types.</p>') + '</div>';
+    }
+
+    /* The Lab opened from a class or the weekly challenge: what this is for, and the way back (RI.labFor, memory only). */
+    function drawBar() {
+      var f = RI.labFor; if (!f) { BAR.innerHTML = ''; return; }
+      BAR.innerHTML = '<div class="lb-for"><p><b>' + esc(f.title) + '</b> <span>' + esc(f.text) + '</span></p><div class="ui-row"><button type="button" class="ui-btn primary sm" data-for-done>' + esc(f.button) + '</button><button type="button" class="ui-btn sm ghost" data-for-close>Just work in the Lab</button></div></div>';
+    }
+    function forDone() {
+      var sp = spec(); if (!sp || RI.problem(sp)) { UI.toast(sp ? RI.problem(sp) : 'Mark what to predict first', 'error'); return; }
+      var jt = RI.judgeText(sp, xr()), d = RI.derive(sp), g = race.key === raceKey() && race.data && race.data.rows ? race.data.gain : null;
+      RI.labChoice = JSON.stringify({ task: sp.task, model: st.pick, metric: jt ? jt.metric : '', target: d.target || '', ignored: sp.columns.filter(function (c) { return c.role === 'ignore'; }).map(function (c) { return c.name; }), time: d.time || '', group: d.groups[0] || '', gain: g ? Math.round(100 * g.mean) : null });
+      window.location.hash = RI.labFor.back;
+    }
+    function cardDraft() {
+      var sp = spec(), x = xr(), d = RI.derive(sp), m = RI.MODEL[st.pick], jt = RI.judgeText(sp, x), z = RI.sizeUp(sp, x, st.pick), rc = race.key === raceKey() && race.data && race.data.rows ? race.data : null;
+      RI.cardStart = JSON.stringify({ title: titleNow(), model: m.name, task: RI.TASKS[sp.task], target: d.target || '', metric: jt ? jt.metric : '', cost: jt && sp.judge ? jt.why : '', columns: sp.columns.filter(function (c) { return c.role === 'feature' && c.type !== 'id'; }).map(function (c) { return c.name; }).slice(0, 40), left_out: sp.columns.filter(function (c) { return c.role === 'ignore'; }).map(function (c) { return c.name; }).slice(0, 40), rows: x ? x.rows : null, size: z ? z.title : '', fair: sp.fair || [] });
+      window.location.hash = 'card';
     }
 
     /* §6 the production pack: the server says what it would check for these columns; make_pack writes it. */
     var packTimer = null;
-    function packKey() { return JSON.stringify([spec(), st.pick]); }
+    function packSpec() { var c = Object.assign({}, spec()); delete c.judge; delete c.fair; return c; }  // costs and group columns stay in the browser
+    function packKey() { return JSON.stringify([packSpec(), st.pick]); }
     function drawS6() {
       var sp = spec();
       if (!sp || !files) { S6.innerHTML = '<h2><span class="ri-sec">§6</span>The production pack</h2><p class="lb-lead">A model that worked in a notebook meets new categories, missing columns and a changed unit. The pack is written for your columns and catches them.</p>'; return; }
@@ -371,7 +470,7 @@
       packTimer = setTimeout(function () {
         var k = packKey();
         if (!spec() || !files || (pack.key === k && pack.data)) return;
-        UI.apiQuiet('pack_preview', spec(), st.pick).then(function (r) { if (packKey() !== k) return; pack.data = r; drawS6(); }, function (e) { if (packKey() !== k) return; pack.error = e.message || 'That could not be checked right now.'; drawS6(); });
+        UI.apiQuiet('pack_preview', packSpec(), st.pick).then(function (r) { if (packKey() !== k) return; pack.data = r; drawS6(); }, function (e) { if (packKey() !== k) return; pack.error = e.message || 'That could not be checked right now.'; drawS6(); });
       }, 500);
     }
     function titleNow() { var m = RI.MODEL[st.pick], d = RI.derive(spec()); return m.name + (d.target ? ' for ' + d.target : ''); }
@@ -389,7 +488,7 @@
       if (pack.files) return savePack();
       pack.busy = true; drawS6();
       var k = packKey();
-      Promise.resolve(RI.host.make_pack(JSON.stringify(spec()), st.pick, titleNow())).then(function (text) {
+      Promise.resolve(RI.host.make_pack(JSON.stringify(packSpec()), st.pick, titleNow())).then(function (text) {
         pack.busy = false;
         if (packKey() !== k) return;
         if (text) { pack.files = JSON.parse(text); savePack(); }
@@ -407,15 +506,15 @@
       if (recs.length && !recs.some(function (r) { return r.model.slug === st.pick; })) st.pick = recs[0].model.slug;
       files = recs.length ? RI.generate(sp, st.pick) : null;
     }
-    function refresh(parts) {
+    function refresh(parts, keepJudge) {
       compute(); save();
       if (parts.indexOf(1) >= 0) drawInfo();
       if (xr() || S1.querySelector('.lb-xhead')) drawXray();
       if (parts.indexOf(2) >= 0) drawS2(); else drawProblem();
       if (parts.indexOf(3) >= 0) drawS3();
-      drawS4(); drawS5(); drawS6(); drawMachine();
+      runRace(); if (!keepJudge) drawJudge(); drawSize(); drawS4(); drawS5(); drawS6(); drawMachine();
     }
-    function drawAll() { compute(); save(); drawS1(); drawS2(); drawS3(); drawS4(); drawS5(); drawS6(); drawMachine(); }
+    function drawAll() { compute(); save(); drawBar(); drawS1(); drawS2(); drawS3(); runRace(); drawJudge(); drawSize(); drawS4(); drawS5(); drawS6(); drawMachine(); }
 
     /* ---------------------------------------------------------------- events */
     function colOf(el) { var r = el.closest('[data-i]'); return r ? spec().columns[+r.getAttribute('data-i')] : null; }
@@ -429,8 +528,18 @@
         if (v >= 1 && v <= 1000) { spec().horizon = v; refresh([]); }
       } else if (e.target.matches('[data-file-name]')) {
         spec().file = (e.target.value || 'data.csv').trim().slice(0, 120) || 'data.csv'; refresh([]);
+      } else if (e.target.matches('[data-cost], [data-times]')) {
+        clearTimeout(timer); timer = setTimeout(costTyped, 450);
       }
     });
+    function costTyped() {   // both costs filled in: they count; the fields themselves are not redrawn under the cursor
+      var sp = spec(), g = function (k) { var i = JUDGE.querySelector('[data-cost="' + k + '"]'); return i ? parseFloat(i.value) : NaN; }, t = JUDGE.querySelector('[data-times]'), v;
+      if (t) { v = parseFloat(t.value); if (!(v > 1)) return; sp.judge = { miss: sp.judge.miss, times: Math.min(v, 1000) }; }
+      else { if (!(g('fp') > 0 && g('fn') > 0)) return; sp.judge = { fp: g('fp'), fn: g('fn') }; }
+      sp.judge = RI.cleanSpec(sp).judge;
+      var at = document.activeElement, sel = at && (at.getAttribute('data-cost') ? '[data-cost="' + at.getAttribute('data-cost') + '"]' : at.hasAttribute('data-times') ? '[data-times]' : ''), box = JUDGE.contains(at) ? sel : '';
+      refresh([]); if (box) { var n = JUDGE.querySelector(box); if (n) n.focus({ preventScroll: true }); }
+    }
     view.addEventListener('change', function (e) {
       var sp = spec(), c;
       if (e.target.matches('[data-file-pick]')) { openFile(e.target.files[0]); e.target.value = ''; return; }
@@ -488,6 +597,14 @@
       if ((t = e.target.closest('[data-task]'))) { spec().task = t.getAttribute('data-task'); refresh([1, 2, 3]); return; }
       if ((t = e.target.closest('[data-rows]'))) { spec().rows = t.getAttribute('data-rows'); refresh([3]); return; }
       if ((t = e.target.closest('[data-pick]'))) { st.pick = t.getAttribute('data-pick'); refresh([]); if (innerWidth < 1080) S5.scrollIntoView({ behavior: 'smooth' }); return; }
+      if ((t = e.target.closest('[data-judge-is]'))) {
+        var is = t.getAttribute('data-judge-is'), sj = spec(); sj.judge = is === 'none' ? null : is === 'rows' || is === 'classes' ? { count: is } : is === 'under' || is === 'over' ? { miss: is, times: (sj.judge && sj.judge.times) || 3 } : { miss: is };
+        refresh([]); var bj = JUDGE.querySelector('[data-judge-is="' + is + '"]') || JUDGE.querySelector('[data-cost]'); if (bj) bj.focus({ preventScroll: true }); return;
+      }
+      if ((t = e.target.closest('[data-fair]'))) { var fn = t.getAttribute('data-fair'), sf = spec(), had = (sf.fair || []).indexOf(fn) >= 0; sf.fair = had ? sf.fair.filter(function (n) { return n !== fn; }) : (sf.fair || []).concat([fn]).slice(0, 3); refresh([]); JUDGE.querySelectorAll('[data-fair]').forEach(function (b) { if (b.getAttribute('data-fair') === fn) b.focus({ preventScroll: true }); }); return; }
+      if (e.target.closest('[data-card]')) { cardDraft(); return; }
+      if (e.target.closest('[data-for-done]')) { forDone(); return; }
+      if (e.target.closest('[data-for-close]')) { RI.labFor = null; drawBar(); return; }
       if (e.target.closest('[data-show-all]')) { st.showAll = !st.showAll; drawS4(); save(); return; }
       if (e.target.closest('[data-save-snippet]')) { saveSnippet(); return; }
       if (e.target.closest('[data-save-ds]')) { saveDataset(); return; }
@@ -518,7 +635,7 @@
       var w = spec().weights;
       svg.outerHTML = simplexSvg(w);
       view.querySelector('[data-w]').innerHTML = RI.tex('\\mathbf w = (' + w.acc.toFixed(2) + ',\\ ' + w.interp.toFixed(2) + ',\\ ' + w.speed.toFixed(2) + ')', false);
-      compute(); save(); drawS4(); drawS5(); drawS6(); drawMachine();
+      compute(); save(); drawSize(); drawS4(); drawS5(); drawS6(); drawMachine();
     }
     view.addEventListener('click', function (e) {
       var b = e.target.closest('[data-lean]'); if (!b) return;
@@ -566,10 +683,10 @@
 
     if (st.text && !st.spec) reparse();
     else if (st.text) { var pp = RI.parse(st.text); parsed = { delim: pp.delim, rows: pp.rows }; }
-    drawAll();
+    if (RI.labFile) { st = blankState(); RI.xray.current = null; var lf = RI.labFile; RI.labFile = null; drawAll(); openFile(lf.blob, lf.preset); } else drawAll();
     RI.whenTex(function () { drawInfo(); drawS3(); drawS4(); });
     if (ctx.me) loadDatasets();
-    return { ready: Promise.resolve(), destroy: function () { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); clearTimeout(timer); clearTimeout(packTimer); io6.disconnect(); if (mach) mach.dispose(); } };
+    return { ready: Promise.resolve(), destroy: function () { gone = true; window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); clearTimeout(timer); clearTimeout(packTimer); io6.disconnect(); if (mach) mach.dispose(); } };
   });
 })();
 /* ---- atlas */

@@ -396,7 +396,7 @@ name: RoboIntern
 native_deps:
   head_html: |
     <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
-    <script defer src="_/theme/nd-stage.js?v=001b9dac4b"></script>
+    <script defer src="_/theme/nd-stage.js?v=e8e42a9000"></script>
     <script src="_/theme/legal-kit.js?v=5e89890d12"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/robointern.json and run seo.py, not here) -->
     <link rel="canonical" href="https://robointern.com/">
@@ -457,13 +457,14 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="dqt9qx8" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=4e47536245">
-    <link rel="stylesheet" href="_/theme/app.css?v=b66dbd3242">
+    <link rel="stylesheet" href="_/theme/app.css?v=cebd159d70">
     <script src="_/theme/app-kit.js?v=814019aad5"></script>
     <script src="_/theme/ri-kit.js?v=d529fa7cc9"></script>
-    <script src="_/theme/ri-engine.js?v=d1114fec43"></script>
-    <script src="_/theme/ri-xray.js?v=2a608871ec"></script>
+    <script src="_/theme/ri-engine.js?v=496ae3b020"></script>
+    <script src="_/theme/ri-xray.js?v=b7b237a35d"></script>
+    <script src="_/theme/ri-judge.js?v=4e135b1f23"></script>
     <script src="_/theme/ri-nd.js?v=d2f0fe149c"></script>
-    <script src="_/theme/ri-screens.js?v=ef92a2cbe3"></script>
+    <script src="_/theme/ri-screens.js?v=aa6c327054"></script>
 package_name: RoboIntern
 runtime_options:
   client_version: '3'

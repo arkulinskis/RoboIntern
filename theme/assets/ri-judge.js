@@ -49,7 +49,7 @@
         tips: lv === 'ok' ? [] : ['Ask for a shorter horizon', 'Use coarser steps, for example weeks instead of days', 'Take the seasonal naive model: it has nothing to learn'], rule: 'There is no simple minimum: noisy series need more. More points than numbers to learn is the bare floor.' };
     }
     if (spec.task === 'cluster' || spec.task === 'anomaly') {
-      var w = spec.task === 'cluster' ? 'groups' : 'what is normal', lo2 = Math.max(100, 10 * d.nFeat), hi2 = Math.max(500, 50 * d.nFeat);
+      d.nFeat = d.nFeat || 1; var w = spec.task === 'cluster' ? 'groups' : 'what is normal', lo2 = Math.max(100, 10 * d.nFeat), hi2 = Math.max(500, 50 * d.nFeat);
       var l2 = rows[1] < lo2 ? 'short' : rows[0] < hi2 ? (p ? 'thin' : 'ask') : 'ok';
       return { level: l2, have: p && p.rows, need: [lo2, hi2], unit: 'rows', title: l2 === 'short' ? 'Too few rows to see ' + w : l2 === 'ok' ? 'Enough rows' : 'Few rows to see ' + w, text: 'With ' + d.nFeat + ' column' + (d.nFeat === 1 ? '' : 's') + ', about ' + fmt(lo2) + ' to ' + fmt(hi2) + ' rows give ' + w + ' a chance to show.' + (p ? ' You have ' + fmt(p.rows) + '.' : ''),
         tips: l2 === 'ok' ? [] : ['Run it twice on two random halves: if the answer changes, there were too few rows'], source: null, rule: 'Nobody has a proven number here. This is our own habit: 10 to 50 rows per column.' };
@@ -67,11 +67,11 @@
     var total = clf && share ? [Math.ceil(low1 / share), Math.ceil(high1 / share)] : null;
     if (have === null) {
       var cap = clf ? rows[1] / 2 : rows[1], floor = clf ? rows[0] / 2 : rows[0], lv0 = cap < low1 ? 'short' : floor >= high1 ? 'ok' : 'ask';
-      return { level: lv0, need: [low1, high1], unit: each, source: SRC.epv, rule: rule, title: lv0 === 'short' ? 'Too few rows for this question' : lv0 === 'ok' ? 'Enough rows' : 'Count your rows first', text: base + (lv0 === 'ask' ? ' You said ' + RI.ROWS[spec.rows].replace(' rows', '') + ' rows: check on which side you are.' : lv0 === 'short' ? ' You said ' + RI.ROWS[spec.rows] + '.' : ''), tips: lv0 === 'ok' ? [] : trim() };
+      return { level: lv0, need: [low1, high1], unit: each, source: SRC.epv, rule: rule, title: lv0 === 'short' ? 'Too few rows for this question' : lv0 === 'ok' ? 'Enough rows' : 'Count your rows first', text: base + (lv0 === 'ask' ? ' You said ' + plain(RI.ROWS[spec.rows]).replace(' rows', '') + ' rows: check on which side you are.' : lv0 === 'short' ? ' You said ' + plain(RI.ROWS[spec.rows]) + '.' : ''), tips: lv0 === 'ok' ? [] : trim() };
     }
     var level = have < low1 ? 'short' : have < high1 ? 'thin' : 'ok', nt = Math.round(p.rows * 0.2), moe = 196 * Math.sqrt(0.25 / Math.max(nt, 1));
     function trim() {
-      var a = ['Keep the ' + Math.max(1, Math.min(5, Math.floor((have || low1 / 2) / 10))) + ' columns you trust most and ignore the rest'];
+      var keep = Math.max(1, Math.min(5, Math.floor((have || low1 / 2) / 10))), a = d.nFeat > keep ? [keep === 1 ? 'Keep only the column you trust most' : 'Keep the ' + keep + ' columns you trust most and ignore the rest'] : [];
       if (flex) a.push('Pick a simpler model: ' + (clf ? 'logistic regression' : 'ridge regression') + ' has less to learn');
       if (spec.task === 'multiclass') a.push('Merge the rare classes, or ask a yes/no question');
       return a;
@@ -120,6 +120,7 @@
   function strengths(a, b) {   // what model a offers over model b, in words
     var o = []; if (a.interp - b.interp >= 0.8) o.push('easier to explain'); if (a.speed - b.speed >= 0.8) o.push('faster'); if (a.power - b.power >= 0.5) o.push('more accurate when there is plenty of data'); return o;
   }
+  var plain = function (t) { return String(t || '').replace(/ [\u2013\u2014] /g, ' to ').replace(/\u2605 ?/g, '').replace(/[.]+$/, ''); };
   RI.explainPick = function (spec, slug, p) {
     var m = RI.MODEL[slug]; if (!m || !spec || RI.problem(spec)) return null;
     var recs = RI.recommend(spec), at = -1; recs.forEach(function (r, i) { if (r.model.slug === slug) at = i; });
@@ -128,14 +129,14 @@
     var r = recs[at], f = p && sup(spec) ? facts(p, spec) : null, rows = p ? p.rows : null, size = RI.sizeUp(spec, p, slug);
     if (sup(spec)) {
       var linear = m.family === 'linear' || slug === 'bayesridge', many = spec.columns.map(function (c) { var x = colOf(p, c.name); return c.role === 'feature' && c.type === 'categorical' && x && x.distinct > 30 ? { name: c.name, n: x.distinct } : null; }).filter(Boolean);
-      if (linear && f && f.bends.length) f.bends.slice(0, 2).forEach(function (b, i) { add(i ? 2 : 3, code(b.name) + ' bends. A straight line through it explains ' + pc(b.line) + ' of ' + code(d.target) + ', its real shape ' + pc(b.shape) + '. ' + esc(m.short) + ' can only draw the straight line.'); });
+      if (linear && f && f.bends.length) f.bends.slice(0, 2).forEach(function (b, i) { add(b.shape - b.line > 0.3 ? 4.2 : i ? 2 : 3, code(b.name) + ' bends. A straight line through it explains ' + pc(b.line) + ' of ' + code(d.target) + ', its real shape ' + pc(b.shape) + '. ' + esc(m.short) + ' can only draw the straight line.'); });
       if (linear && many.length) add(2, code(many[0].name) + ' has ' + fmt(many[0].n) + ' different values. ' + esc(m.short) + ' needs a number for each of them' + (rows ? ', from ' + fmt(rows) + ' rows' : '') + '.');
       if (['knn', 'svm', 'gp'].indexOf(slug) >= 0) {
         if (f && f.weak.length && f.weak.length >= d.nFeat / 3) add(3, list(f.weak.slice(0, 4).map(code)) + ' say' + (f.weak.length === 1 ? 's' : '') + ' almost nothing about ' + code(d.target) + ' alone. ' + esc(m.short) + ' compares rows on all columns at once, so ' + (f.weak.length === 1 ? 'it pushes' : 'they push') + ' similar rows apart.');
         if (d.cat.length) add(1, list(d.cat.slice(0, 3).map(code)) + (d.cat.length === 1 ? ' is a word' : ' are words') + ', and between words there is no distance: only the same or different.');
       }
       if (slug === 'gp' && (rows > 2000 || (!p && ['s', 'm', 'l', 'xl'].indexOf(spec.rows) >= 0))) { var n = rows || { s: 5000, m: 50000, l: 5e5, xl: 5e6 }[spec.rows]; add(4, 'It compares every row with every other row. For ' + fmt(n) + ' rows that table alone takes about ' + (n * n * 8 / 1e9 < 1 ? Math.round(n * n * 8 / 1e6) + ' MB' : Math.round(n * n * 8 / 1e9).toLocaleString('en-US') + ' GB') + ' of memory.'); }
-      if (slug === 'svm' && (rows > 20000 || (!p && ['m', 'l', 'xl'].indexOf(spec.rows) >= 0))) add(3, 'Its training time grows with the square of the rows or faster. ' + (rows ? 'With ' + fmt(rows) + ' rows' : 'With ' + RI.ROWS[spec.rows]) + ' you would wait a long time.');
+      if (slug === 'svm' && (rows > 20000 || (!p && ['m', 'l', 'xl'].indexOf(spec.rows) >= 0))) add(3, 'Its training time grows with the square of the rows or faster. ' + (rows ? 'With ' + fmt(rows) + ' rows' : 'With ' + plain(RI.ROWS[spec.rows])) + ' you would wait a long time.');
       if (slug === 'nb' && f && f.pairs.length) add(3, code(f.pairs[0].a) + ' and ' + code(f.pairs[0].b) + ' move together (correlation ' + f.pairs[0].r.toFixed(2) + '). Naive Bayes treats them as two separate witnesses and counts the same evidence twice.');
       if (['linreg'].indexOf(slug) >= 0 && f && f.pairs.length && Math.abs(f.pairs[0].r) > 0.8) add(2, code(f.pairs[0].a) + ' and ' + code(f.pairs[0].b) + ' move together (correlation ' + f.pairs[0].r.toFixed(2) + '), so plain least squares can\'t decide which one deserves the credit. Ridge shares it out.');
       if (slug === 'glm' && p) { var yc = colOf(p, d.target); if (yc && yc.min < 0) add(4, code(d.target) + ' goes down to ' + yc.min + '. A Poisson model can only predict zero or more.'); }
@@ -151,21 +152,22 @@
       if (m.tmpl === 'torch' && size && (size.level === 'short' || size.level === 'thin')) add(3, 'A network has thousands of numbers to learn, and your history has ' + fmt(size.have) + ' ' + size.unit + '.');
       if (slug === 'arima' && spec.freq === 'H') add(3, 'A season of 24 hours makes it very slow to fit.');
     }
-    if (pts.length < 2) r.adj.filter(function (a) { return a.v <= -2; }).slice(0, 2).forEach(function (a) { add(Math.min(3, -a.v / 5), esc(a.text) + '.'); });
+    if (!pts.length) r.adj.filter(function (a) { return a.v <= -2; }).slice(0, 2).forEach(function (a) { add(Math.min(3, -a.v / 5), esc(plain(a.text)) + '.'); });
     pts.sort(function (a, b) { return b.w - a.w; });
     var worst = pts.length ? pts[0].w : 0, gap = top.score - r.score, w = spec.weights, tot = w.acc + w.interp + w.speed || 1;
+    var fromCols = pts.length > 0;
     if (at > 0 && gap > 8 && pts.length < 3) {
       var low = [['interp', w.interp, 'clear to explain'], ['acc', w.acc, 'accurate'], ['speed', w.speed, 'fast']].filter(function (k) { return k[1] / tot >= 0.3 && ((k[0] === 'acc' ? m.power : m[k[0]]) <= 2.5); })[0];
       if (low) pts.push({ w: 1, html: 'You asked for a model that is ' + low[2] + ' (' + pc(low[1] / tot) + ' of your priorities), and that is not its strong side.' });
     }
-    var verdict = at === 0 ? (worst >= 3 ? 'okay' : 'top') : (at < 4 || gap <= 8) && worst < 3 ? 'fine' : gap <= 16 && worst < 4 ? 'okay' : 'poor';
+    var verdict = at === 0 ? (worst >= 3 && worst < 4 ? 'okay' : worst >= 4 ? 'poor' : 'top') : (at < 4 || gap <= 8) && worst < 3 ? 'fine' : worst >= 4 || (gap > 16 && worst >= 1.5) ? 'poor' : 'okay';
     var plus = at === 0 ? [] : strengths(m, top.model), minus = at === 0 ? [] : strengths(top.model, m), alt = at === 0 ? (recs[1] || null) : top;
-    var betterWhy = alt ? (alt.adj.filter(function (a) { return a.v > 0.5; })[0] || {}).text : '';
+    var betterWhy = alt ? (alt.adj.filter(function (a) { return a.v > 0.5; })[0] || {}).text : ''; betterWhy = plain(betterWhy);
     return { verdict: verdict, rank: at + 1, of: recs.length, gap: gap, points: pts.slice(0, 3).map(function (x) { return x.html; }),
-      title: verdict === 'top' ? m.name + ' is the first pick here' : verdict === 'fine' ? m.name + ' is a fine pick too' : verdict === 'okay' ? m.name + ' can work, with an eye on this' : m.name + ' will struggle with these columns',
+      title: verdict === 'top' ? m.name + ' is the first pick here' : verdict === 'fine' ? m.name + ' is a fine pick too' : verdict === 'okay' ? m.name + (at === 0 ? ' is first on paper, but look at this' : fromCols ? ' can work, with an eye on this' : ' can work, but others suit your wishes better') : m.name + ' will struggle with these columns',
       text: verdict === 'fine' ? (plus.length ? 'It is ' + list(plus) + ' than ' + top.model.name + (minus.length ? ', which is ' + list(minus) : '') + '. That is a fair choice to make.' : minus.length ? 'Close to the first pick. ' + top.model.name + ' is ' + list(minus) + ', if you need that.' : 'It lands ' + (gap < 1 ? 'level with' : 'just behind') + ' ' + top.model.name + '. Either will do.')
-        : verdict === 'top' ? '' : verdict === 'okay' ? 'Nothing wrong with trying it. This is what your columns say:' : 'A common choice, and here is why it is hard on this table:',
-      better: alt && verdict !== 'top' && verdict !== 'fine' ? { slug: alt.model.slug, name: alt.model.name, why: betterWhy || '' } : null,
+        : verdict === 'top' ? '' : verdict === 'okay' ? (fromCols ? 'Nothing wrong with trying it. This is what your columns say:' : 'Nothing in your columns speaks against it.' + (pts.length ? '' : ' It just ranks lower: ' + gap.toFixed(0) + ' points behind ' + top.model.name + '.')) : 'A common choice, and here is why it is hard on this table:',
+      better: alt && (verdict === 'okay' || verdict === 'poor') ? { slug: alt.model.slug, name: alt.model.name, why: betterWhy || '' } : null,
       when: verdict === 'poor' || verdict === 'okay' ? (m.pros && m.pros[0]) || '' : '' };
   };
 
@@ -182,9 +184,9 @@
     if (k === 'auc') return { metric: 'ROC AUC', slug: 'auc', why: 'You haven\'t said what a mistake costs, so the score only asks whether real "' + a[1] + '" rows are ranked above the others. The cut-off stays at the model\'s own.', rule: '' };
     if (k === 'bal') return { metric: 'Balanced accuracy', slug: 'accuracy', why: 'Every class counts the same, however rare it is. A model that only knows the common ones scores badly.', rule: '' };
     if (k === 'acc') return { metric: 'Accuracy', slug: 'accuracy', why: 'Every row counts the same, so the common classes decide the score. Rare ones can be wrong without showing.', rule: '' };
-    if (k === 'rmse') return { metric: 'RMSE', slug: 'rmse', why: 'One miss of 10 hurts more than ten misses of 1. RMSE squares every miss, so big ones weigh heavily. The lazy guess to beat is the average.', rule: '' };
+    if (k === 'rmse') return { metric: 'RMSE', slug: 'rmse', why: 'One miss of 10 hurts more than ten misses of 1. RMSE squares every miss, so big ones weigh heavily. The lazy guess to beat is ' + (spec.task === 'forecast' ? 'last season again.' : 'the average.'), rule: '' };
     if (k === 'pin') { var u = j.under > j.over, q = j.under / (j.under + j.over); return { metric: 'Pinball loss (your cost per miss)', slug: 'pinball', quant: q, why: 'Being too ' + (u ? 'low' : 'high') + ' costs ' + r(Math.max(j.under, j.over)) + ' times as much as being too ' + (u ? 'high' : 'low') + ', so the best answer isn\'t the middle one.', rule: 'Aim for the value that is only passed ' + (u ? pc(1 - q) + ' of the time' : 'from below ' + pc(q) + ' of the time') + '. train.py measures how far to move every prediction and predict.py does it.' }; }
-    return { metric: 'MAE', slug: 'mae', why: 'Every unit of miss costs the same, whichever side it is on. The lazy guess to beat is the median.', rule: '' };
+    return { metric: 'MAE', slug: 'mae', why: 'Every unit of miss costs the same, whichever side it is on. The lazy guess to beat is ' + (spec.task === 'forecast' ? 'last season again.' : 'the median.'), rule: '' };
   };
 
   /* ------------------------------------------------------------------ small models that run in the browser

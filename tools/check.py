@@ -94,6 +94,10 @@ def main():
     # the data X-ray and the generated reading code (tools/testing/codegen/xray.js without arguments: checks only)
     r = run(["node", str(ROOT / "tools" / "testing" / "codegen" / "xray.js")], timeout=300)
     step("data X-ray: " + (r.stdout.strip().splitlines() or ["?"])[-1][:90], r.returncode == 0, (r.stdout + r.stderr)[-3000:])
+    r = run([sys.executable, str(ROOT / "tools" / "testing" / "test_readout.py")], timeout=60)
+    step("read my results: " + (r.stdout.strip().splitlines() or ["?"])[-1][:90], r.returncode == 0, (r.stdout + r.stderr)[-3000:])
+    r = run(["node", str(ROOT / "tools" / "testing" / "codegen" / "judge.js")], timeout=300)
+    step("data size, picks and race: " + (r.stdout.strip().splitlines() or ["?"])[-1][:90], r.returncode == 0, (r.stdout + r.stderr)[-3000:])
     design = pathlib.Path(r"C:\Users\arkvi\Documents\CLAUDE\APP_MAKER\tools\design_check.py")
     if design.exists():  # the design kit's source scan (APP_MAKER/design/README.md): reported, never fails the run
         r = run([sys.executable, "-I", str(design), str(ROOT), "--summary"])

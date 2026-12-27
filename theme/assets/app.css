@@ -1520,3 +1520,51 @@ a.ui-card.nb-hunt { display: block; text-decoration: none; color: inherit !impor
 .ad-stats { gap: 0 32px; }
 .ui-card.ad-stat { background: none; border: 0; border-top: 2px solid var(--c-ink); border-radius: 0; padding: 14px 0 20px; }
 .ui-card.lh-round, .ui-card.lh-done { background: none; border: 0; border-top: 2px solid var(--c-ink); border-radius: 0; padding: 24px 0; }
+
+/* ---- round 2: the Lab's costs, data size, race and pick (ri-screens.js) */
+.lb-judge > h2, .lb-size > h2 { font-size: 1.35rem; }
+.lb-costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 24px; margin-bottom: 8px; }
+.lb-costs label { display: grid; gap: 6px; font-size: .93rem; align-content: space-between; overflow-wrap: anywhere; }
+.lb-costs input { max-width: 150px; }
+.lb-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: .95rem; }
+.lb-times input { width: 86px; }
+.lb-judge .ui-seg { flex-wrap: wrap; }
+.lb-verdict { margin-top: 14px; padding: 14px 16px; background: var(--c-surface-2); border-radius: var(--radius); }
+.lb-verdict p { margin: 0 0 8px; max-width: var(--measure); overflow-wrap: anywhere; } .lb-verdict > :last-child { margin-bottom: 0; }
+.lb-verdict ul { margin: 0; padding-left: 1.2em; } .lb-verdict li { margin: 3px 0; }
+.lb-verdict.is-short { background: var(--c-bad-soft); } .lb-verdict.is-thin { background: var(--c-warn-soft); } .lb-verdict.is-ok { background: var(--c-good-soft); }
+.lb-verdict.is-short .muted, .lb-verdict.is-thin .muted, .lb-verdict.is-ok .muted { color: var(--c-ink); }
+.lb-need { position: relative; height: 14px; margin: 14px 0 8px; background: color-mix(in srgb, var(--c-ink) 12%, transparent); border-radius: 7px; }
+.lb-need i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c-brand) 55%, transparent); border-radius: 7px; }
+.lb-need b { position: absolute; top: -4px; width: 5px; height: 22px; margin-left: -2px; background: var(--c-ink); border-radius: 2px; }
+.lb-need-key { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.lb-need-key span { display: inline-flex; align-items: center; gap: 6px; }
+.lb-need-key b { width: 4px; height: 14px; background: var(--c-ink); } .lb-need-key i { width: 16px; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--c-brand) 55%, transparent); }
+.lb-more-of { margin: 12px 0 0; font-size: .92rem; }
+.lb-more-of summary { cursor: pointer; color: var(--c-brand); padding: 6px 0; width: fit-content; text-decoration: underline; text-underline-offset: .2em; }
+.lb-more-of p, .lb-more-of li { max-width: var(--measure); }
+.lb-fair { margin-top: 26px; } .lb-fair h3 { margin: 0 0 6px; font-size: 1.12rem; } .lb-fair > p { max-width: var(--measure); }
+.lb-fair code { font: .86em var(--font-mono); overflow-wrap: anywhere; }
+.lb-chip.on { background: var(--c-brand); color: var(--c-brand-ink); border-style: solid; }
+.lb-chip:disabled { opacity: .6; cursor: default; }
+.lb-few { color: var(--c-warn); }
+.lb-race { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--c-line); }
+.lb-race h3, .lb-ranks-h { margin: 0 0 6px; font-size: 1.1rem; }
+.lb-race-t { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: .9rem; }
+.lb-race-t th { text-align: left; font-weight: 600; padding: 7px 8px 7px 0; width: 46%; overflow-wrap: anywhere; border-top: 1px solid var(--c-line); }
+.lb-race-t th span, .lb-race-t td span { display: block; font-weight: 400; font-size: .8rem; color: var(--c-muted); }
+.lb-race-t td { padding: 7px 0; border-top: 1px solid var(--c-line); text-align: right; font: 500 .86rem/1.4 var(--font-mono); white-space: nowrap; }
+.lb-race-t .bar { width: 30%; padding-right: 10px; }
+.lb-race-t .bar i { display: block; height: 8px; background: color-mix(in srgb, var(--c-ink) 35%, transparent); border-radius: 4px; }
+.lb-race-t .is-best .bar i { background: var(--c-good); } .lb-race-t .is-lazy .bar i { background: var(--c-accent); }
+.lb-side .lb-more-of { margin: 0 0 10px; }
+.lb-pick { margin: 0 0 18px; padding: 14px 18px; background: var(--c-surface-2); border-radius: var(--radius); }
+.lb-pick h3 { margin: 0 0 4px; font-size: 1.12rem; } .lb-pick p { margin: 0 0 6px; max-width: var(--measure); }
+.lb-pick ul { margin: 0 0 8px; padding-left: 1.2em; } .lb-pick li { margin: 4px 0; max-width: var(--measure); overflow-wrap: anywhere; }
+.lb-pick code { font: .86em var(--font-mono); }
+.lb-pick.is-fine, .lb-pick.is-top { background: var(--c-good-soft); } .lb-pick.is-poor { background: var(--c-warn-soft); }
+.lb-pick.is-fine .muted, .lb-pick.is-top .muted, .lb-pick.is-poor .muted { color: var(--c-ink); }
+.lb-pick-act { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.lb-for { position: sticky; top: calc(var(--header-h) + 6px); z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; justify-content: space-between; padding: 12px 16px; margin-bottom: 22px; background: var(--c-brand-soft); border: 1px solid var(--c-brand); border-radius: var(--radius); }
+.lb-for p { margin: 0; flex: 1 1 260px; }
+@media (max-width: 640px) { .lb-for { position: static; } }

@@ -3740,6 +3740,58 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     });
   };
 
+  /* What each step of a listing is for, in plain words: the text above its notebook cell (RI.notebook). By function name. */
+  var STEPS = {
+    load: ['Read the file', 'Opens the CSV and turns the date columns into real dates. A date that can\'t be read becomes empty instead of stopping the run.'],
+    check_columns: ['Check the columns', 'Stops early with a clear message when a column the model needs is missing.'],
+    add_features: ['Prepare the columns', 'Numbers become numbers, words stay words, and dates are split into parts a model can use. The same function runs on new rows later, so it never looks at the answer.'],
+    make_future: ['The rows to forecast', 'Builds the empty rows for the days ahead, with what you already know about them.'],
+    make_prep: ['Prepare the values', 'Fills gaps, and turns words into columns the model can compute with. It learns this from the training rows only.'],
+    make_model: ['The model itself', 'Two parts in one: first the preparation of the values, then the model. Because they travel together, the test rows can never leak into the preparation.'],
+    get_model: ['The model itself', 'Loads the model that was trained beforehand on many other series.'],
+    fit: ['Train', 'Trains a fresh model. The race, the test and the final run all use this same step, so they compare like with like.'],
+    folds_of: ['Split the rows for the race', 'Decides which rows are learned from and which are checked. With a time column the check is always on later rows, with a group column always on groups the model has not met.'],
+    make_simple: ['The simple rival', 'A straight-line model on the same columns. If the big model can\'t beat this one, take this one: it is easier to explain.'],
+    cost_of: ['What the mistakes cost', 'Adds up both kinds of wrong answers with the prices you set at the top.'],
+    best_cut: ['When to say yes', 'A model gives a score, not an answer. This finds the score from which saying yes is the cheaper choice. It uses rows the model had not seen.'],
+    best_shift: ['Lean to the safe side', 'When too low costs more than too high (or the other way round), the best answer is not the middle one. This measures how far to move every prediction.'],
+    race: ['The lazy guess first', 'Before any score is believed, the model has to beat a guess that takes no work at all, and a simple model. Same rows for all of them. The gain is the only number that says whether the model learned something.'],
+    miss_of: ['How a miss is counted', 'The size of the error, counted the way you chose at the top.'],
+    group_names: ['Name the groups', 'Takes the groups as they are in the column. A number such as age is cut into four equal parts.'],
+    spread: ['How sure is that number', 'An error rate from 40 rows is a rough guess, one from 4,000 is not. This gives the range the real value probably lies in.'],
+    errors_by_group: ['Errors by group', 'Is the model wrong more often for some groups? Small groups are named but not judged. A gap is a question to look into, not a verdict, and no gap does not prove that the model is fair.'],
+    split: ['Set the test rows aside', 'These rows are kept away from the model until the very end. With a time column they are the latest ones: a test on the past would flatter the model.'],
+    key_of: ['One series, one key', 'Several group columns together name one series.'], rows_of: ['The rows of one series', 'Picks one series out of the table, in order of time.'],
+    seasonal_naive: ['The lazy forecast', 'Last week again, or last year again. Every forecast has to beat this one.'],
+    scores: ['Score a forecast', 'Compares forecast and reality. MASE below 1 means better than the lazy forecast.'],
+    report: ['Print the comparison', 'The model next to the lazy forecast, and in how many series it wins.'],
+    backtest: ['Test on the past', 'Pretends that today is some time ago, forecasts, and compares with what really happened. Repeated at several moments, so one lucky period can\'t decide.'],
+    recursive_forecast: ['Forecast step by step', 'Forecasts the first day, then uses that answer to forecast the next. Errors add up along the way, which is why far days are less certain.'],
+    predict_rows: ['Predict', 'Applies the trained model to rows and keeps the answers in a sensible range.'],
+    fit_forecast: ['Fit one series and forecast it', 'This method learns every series on its own.'], forecast: ['Forecast', 'Gives every series to the model and collects the answers.'],
+    forecast_series: ['Forecast one series', 'The last stretch of a series goes in, the next steps come out.'],
+    evaluate: ['The honest score', 'Scores the model on the rows it has never seen, next to the lazy guess.'],
+    explain: ['What the model leans on', 'Shuffles one column at a time. If the score drops, the model needed that column. It shows what the model uses, not what causes the answer.'],
+    search_space: ['Settings to try', 'The ranges in which the search may look.'], with_params: ['Apply settings', 'Makes a model with the settings that are being tried.'],
+    tune: ['Look for better settings', 'Tries settings and keeps the best, checked on folds of the training rows. The test rows stay out of it.'],
+    calendar: ['Calendar columns', 'Day, week and month as positions on a circle, so that December sits next to January.'],
+    series_stats: ['Bring every series to one scale', 'A small shop and a large one can then teach the same network.'], fit_scaler: ['Bring the drivers to one scale', 'Learned from the training stretch only.'],
+    arrays: ['From table to tensors', 'The shape a network reads: series by time by columns.'], batches: ['Small portions', 'Hands the network a few windows at a time, in random order.'],
+    Net: ['The network', 'The layers, in the order the numbers pass through them.'], build: ['Set the network up', 'Creates it with the sizes from the top.'],
+    train_net: ['Train the network', 'Goes over the data again and again and stops when the check rows no longer improve.'],
+    anomaly_score: ['How unusual is a row', 'One number per row: higher is stranger.'], detect: ['Find the odd moments', 'Takes trend and season away and looks at what is left over.'],
+    choose_k: ['How many groups', 'Tries several numbers of groups and keeps the one whose groups are clearest.'], silhouette: ['Are the groups real', 'Compares the distance to the own group with the distance to the nearest other one. Near 0 means that the groups overlap.'],
+    profile: ['Describe the groups', 'What is typical for each group. Give them a name only after looking at this.'], cluster: ['Make the groups', 'Runs the method on the prepared values.'],
+    main: ['The whole run', 'Everything above, in order: read, race, train, test, save.'], predict_new: ['Predict new rows', 'Reads the saved model, prepares the new rows in the same way, and writes a CSV with the answers.']
+  };
+  function stepText(src, seen) {   // the markdown above one code cell, or ''
+    var names = [], x, re = /^(?:def|class) (\w+)/gm; while ((x = re.exec(src))) names.push(x[1]);
+    names = names.filter(function (n) { return !seen[n]; }); names.forEach(function (n) { seen[n] = 1; });
+    if (!names.length) return '';
+    var n = names.filter(function (k) { return STEPS[k]; })[0];
+    if (n) return '### ' + STEPS[n][0] + '\n' + STEPS[n][1];
+    var doc = /"""([^\n"]+)/.exec(src); return '### `' + names[0] + '`\n' + (doc ? doc[1].trim() : 'A small helper for the cells below.');
+  }
   /* ------------------------------------------------------------------ Jupyter notebook export
      files {train, predict, requirements} + meta {title, model, spec, notes} -> .ipynb JSON text.
      train.py becomes one cell per top-level block (they are separated by two blank lines), main() runs in its own
@@ -3766,22 +3818,26 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       spec.columns.forEach(function (c) { head.push('| `' + c.name.replace(/\|/g, '\\|') + '`' + (c.key ? ' ★' : '') + ' | ' + role[c.role] + (c.known && spec.task === 'forecast' ? ', known ahead' : '') + ' | ' + c.type + ' |'); });
       head.push('');
     }
-    head.push('*Written by RoboIntern on ' + today() + '. Put `' + spec.file + '` next to this notebook and run the cells from top to bottom.*');
+    head.push('*Written by RoboIntern on ' + today() + '. Run the cells from top to bottom. Nothing is sent to RoboIntern: the notebook only reads your file where it runs.*');
     md(head.join('\n'));
+    var seen = {}, step = function (src) { var t = stepText(src, seen); if (t) md(t); code(src); };
     var reqs = String(files.requirements || '').split('\n').map(function (l) { return l.replace(/#.*$/, '').trim(); }).filter(Boolean);
-    md('## Setup');
+    md('## Setup\nInstalls what the code needs. It takes a minute the first time.');
     code('%pip install -q ' + reqs.map(function (r) { return '"' + r + '"'; }).join(' '));
     var doc = docOf(files.train);
-    md('## The code\n' + (doc ? doc.split('\n').slice(1).join('\n').trim() + '\n\n' : '') + 'Configuration first: change the constants in the next cell to fit your data.');
+    var f = JSON.stringify(spec.file);
+    md('## Your data\nThe next cell looks for `' + spec.file + '` next to this notebook. In Google Colab it asks you to choose the file; it then goes to the Colab computer you are using, not to us.');
+    code('from pathlib import Path\n\nif not Path(' + f + ').exists():\n    try:\n        from google.colab import files  # only exists in Google Colab\n    except ImportError:\n        raise FileNotFoundError(' + JSON.stringify('Put ' + spec.file + ' next to this notebook, then run this cell again.') + ') from None\n    uploaded = list(files.upload())\n    if uploaded and uploaded[0] != ' + f + ':\n        Path(uploaded[0]).rename(' + f + ')\nsize = Path(' + f + ').stat().st_size / 1024\nprint(f"Your file is here: {size:,.0f} KB")');
+    md('## The code\n' + (doc.split(/it is yours\.\n*/)[1] || 'First the tools and the settings, then one step per cell.').trim());
     var hasMain = false;
-    noDoc(files.train).split(/\n{3,}/).forEach(function (b) { if (/^\s*if __name__ == "__main__":/.test(b)) hasMain = true; else code(b); });
-    if (hasMain) { md('## Train and evaluate'); code('main()'); }
+    noDoc(files.train).split(/\n{3,}/).forEach(function (b) { if (/^\s*if __name__ == "__main__":/.test(b)) hasMain = true; else if (/^DATA = /m.test(b) && /^import /m.test(b)) { var at = b.search(/^DATA = /m); code(b.slice(0, at)); md('### Your settings\nWhich column is the answer, what kind each column is, and how much is held back for the test. Change them here and run the cells again.'); step(b.slice(at)); } else step(b); });
+    if (hasMain) { md('## Train and test\nNow it runs. Read the output from the top: first the race against the lazy guess, then the score on the rows that were set aside. If the real gain is near zero or changes sign between the folds, the columns do not hold the answer, and no other model will fix that.'); code('main()'); }
     if (files.predict) {
       var pdoc = docOf(files.predict), p = noDoc(files.predict).replace(/^from train import .*\n/m, '');
       var hasFn = /\ndef main\(/.test('\n' + p);
       p = p.replace(/(^|\n)def main\(/, '$1def predict_new(');
       md('## Predict\n' + (pdoc ? pdoc.split('\n')[0] : 'Use the trained model.'));
-      p.split(/\n{3,}/).forEach(function (b) { if (!/^\s*if __name__ == "__main__":/.test(b)) code(b); });
+      p.split(/\n{3,}/).forEach(function (b) { if (!/^\s*if __name__ == "__main__":/.test(b)) step(b); });
       if (!hasFn) code('main(DATA, "predictions.csv")');
       else if (spec.task === 'forecast') code('predict_new()');
       else code('from pathlib import Path\n\nif Path("new.csv").exists():\n    predict_new("new.csv")\nelse:\n    print("Put the rows to score in new.csv (same columns as ' + spec.file.replace(/"/g, '') + '), then run this cell again.")');
