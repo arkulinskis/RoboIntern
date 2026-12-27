@@ -61,7 +61,7 @@
       rare = t.classes.reduce(function (a, b) { return t.count[a] <= t.count[b] ? a : b; }); share = t.count[rare] / tot; have = Math.round(share * p.rows); what = 'rows with the rarer answer';
     } else if (p) have = p.rows;
     if (gcount && have > gcount) { have = clf && share ? Math.round(gcount * share) : gcount; what = (clf ? 'different ' : '') + d.groups[0] + ' values' + (clf ? ' with the rarer answer' : ''); }
-    var each = clf ? 'rows of the rarer answer' : 'rows', forWhom = flex ? RI.MODEL[slug].short + ' and other flexible models' : 'a simple model';
+    var each = clf ? 'rows of the rarer answer' : 'rows', forWhom = flex ? RI.MODEL[slug].name + ' and other flexible models' : 'a simple model';
     var rule = (clf ? 'Counted: rows of the rarer answer for every number the model has to learn. 10 is the old minimum. In a simulation study on medical data, logistic regression became steady between 20 and 50; forests, networks and support vector machines still moved at 200.' : 'Counted: rows for every number the model has to learn. The study we lean on looked at yes/no questions; for numbers we use the same counts, as a careful habit.') + ' It is a range, not a law: a strong pattern needs less, a noisy one more.';
     var base = 'Your ' + d.nFeat + ' column' + (d.nFeat === 1 ? '' : 's') + ' make about ' + fmt(k.n) + ' numbers to learn' + (k.guess ? ' (assuming four values per category)' : '') + '. For ' + forWhom + ' that asks for ' + fmt(low1) + ' to ' + fmt(high1) + ' ' + each + '.';
     var total = clf && share ? [Math.ceil(low1 / share), Math.ceil(high1 / share)] : null;
@@ -129,10 +129,10 @@
     var r = recs[at], f = p && sup(spec) ? facts(p, spec) : null, rows = p ? p.rows : null, size = RI.sizeUp(spec, p, slug);
     if (sup(spec)) {
       var linear = m.family === 'linear' || slug === 'bayesridge', many = spec.columns.map(function (c) { var x = colOf(p, c.name); return c.role === 'feature' && c.type === 'categorical' && x && x.distinct > 30 ? { name: c.name, n: x.distinct } : null; }).filter(Boolean);
-      if (linear && f && f.bends.length) f.bends.slice(0, 2).forEach(function (b, i) { add(b.shape - b.line > 0.3 ? 4.2 : i ? 2 : 3, code(b.name) + ' bends. A straight line through it explains ' + pc(b.line) + ' of ' + code(d.target) + ', its real shape ' + pc(b.shape) + '. ' + esc(m.short) + ' can only draw the straight line.'); });
-      if (linear && many.length) add(2, code(many[0].name) + ' has ' + fmt(many[0].n) + ' different values. ' + esc(m.short) + ' needs a number for each of them' + (rows ? ', from ' + fmt(rows) + ' rows' : '') + '.');
+      if (linear && f && f.bends.length) f.bends.slice(0, 2).forEach(function (b, i) { add(b.shape - b.line > 0.3 ? 4.2 : i ? 2 : 3, code(b.name) + ' bends. A straight line through it explains ' + pc(b.line) + ' of ' + code(d.target) + ', its real shape ' + pc(b.shape) + '. ' + esc(m.name) + ' can only draw the straight line.'); });
+      if (linear && many.length) add(2, code(many[0].name) + ' has ' + fmt(many[0].n) + ' different values. ' + esc(m.name) + ' needs a number for each of them' + (rows ? ', from ' + fmt(rows) + ' rows' : '') + '.');
       if (['knn', 'svm', 'gp'].indexOf(slug) >= 0) {
-        if (f && f.weak.length && f.weak.length >= d.nFeat / 3) add(3, list(f.weak.slice(0, 4).map(code)) + ' say' + (f.weak.length === 1 ? 's' : '') + ' almost nothing about ' + code(d.target) + ' alone. ' + esc(m.short) + ' compares rows on all columns at once, so ' + (f.weak.length === 1 ? 'it pushes' : 'they push') + ' similar rows apart.');
+        if (f && f.weak.length && f.weak.length >= d.nFeat / 3) add(3, list(f.weak.slice(0, 4).map(code)) + ' say' + (f.weak.length === 1 ? 's' : '') + ' almost nothing about ' + code(d.target) + ' alone. ' + esc(m.name) + ' compares rows on all columns at once, so ' + (f.weak.length === 1 ? 'it pushes' : 'they push') + ' similar rows apart.');
         if (d.cat.length) add(1, list(d.cat.slice(0, 3).map(code)) + (d.cat.length === 1 ? ' is a word' : ' are words') + ', and between words there is no distance: only the same or different.');
       }
       if (slug === 'gp' && (rows > 2000 || (!p && ['s', 'm', 'l', 'xl'].indexOf(spec.rows) >= 0))) { var n = rows || { s: 5000, m: 50000, l: 5e5, xl: 5e6 }[spec.rows]; add(4, 'It compares every row with every other row. For ' + fmt(n) + ' rows that table alone takes about ' + (n * n * 8 / 1e9 < 1 ? Math.round(n * n * 8 / 1e6) + ' MB' : Math.round(n * n * 8 / 1e9).toLocaleString('en-US') + ' GB') + ' of memory.'); }

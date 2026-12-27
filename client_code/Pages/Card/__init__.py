@@ -121,7 +121,7 @@ class Card(CardTemplate):
         for k, _, fields, _ in PARTS:
             if k in self.on:
                 out.update({f: self.draft[f] for f in fields if self.draft.get(f)})
-        out["made"] = str(window.RI.isoIn(0))[:10]
+        out["made"] = str(window.RI.localIn(0))[:10]
         return {k: v for k, v in out.items() if v}
 
     def draw(self):

@@ -359,7 +359,7 @@
     function drawJudge() {
       var sp = spec(), prob = sp && RI.problem(sp), jt = sp && !prob && RI.judgeText(sp, xr());
       JUDGE.hidden = !jt; if (!jt) { JUDGE.innerHTML = ''; return; }
-      var j = sp.judge || {}, a = RI.answers(sp, xr()), num = function (k, v, label) { return '<label>' + label + '<input type="number" min="0.01" max="1000000" step="any" inputmode="decimal" data-cost="' + k + '" value="' + (v || '') + '" placeholder="0"></label>'; };
+      var j = sp.judge || {}, a = RI.answers(sp, xr()), num = function (k, v, label) { return '<label><span>' + label + '</span><input type="number" min="0.01" max="1000000" step="any" inputmode="decimal" data-cost="' + k + '" value="' + (v || '') + '" placeholder="0"></label>'; };
       var opt = function (v, text) { return '<button type="button" data-judge-is="' + v + '" class="' + ((j.miss || j.count || (sp.task === 'multiclass' ? 'classes' : 'even')) === v ? 'on' : '') + '">' + text + '</button>'; }, ask;
       if (sp.task === 'binary') ask = '<div class="lb-costs">' + num('fp', j.fp, 'The model says <b>' + esc(a[1]) + '</b>, and it was <b>' + esc(a[0]) + '</b>') + num('fn', j.fn, 'The model says <b>' + esc(a[0]) + '</b>, and it was <b>' + esc(a[1]) + '</b>') + '</div>' +
         '<p class="small muted">Dollars, minutes, or just 1 and 5: only the ratio counts.' + (sp.judge ? ' <button type="button" class="lb-ok" data-judge-is="none">Forget the costs</button>' : '') + '</p>';
@@ -408,8 +408,9 @@
       if (!d.rows) return head + '<p class="small muted">' + (d.big ? 'This history is longer than the sample kept in the browser. train.py runs the race on all of it.' : d.failed ? 'The race could not run on these columns here. train.py runs it with the real model.' : 'Too few complete rows for a race here: at least 60 with an answer are needed.') + '</p></div>';
       var u = { auc: 'ROC AUC, higher is better', bal: 'balanced accuracy, higher is better', acc: 'accuracy, higher is better', cost: 'cost per 100 rows, lower is better', mae: 'mean absolute error, lower is better', rmse: 'RMSE, lower is better', pin: 'cost per row, lower is better' }[d.kind], max = Math.max.apply(null, d.rows.map(function (r) { return r.mean; })) || 1;
       var dg = function (v) { return Math.abs(v) >= 1000 ? RI.xray.fmt(Math.round(v)) : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3); }, g = d.gain, pc = function (v) { return (v > 0 ? '+' : '') + Math.round(100 * v) + '%'; }, good = g.mean > 0.02 && g.wins === d.folds, best = d.rows.filter(function (r) { return r.who === g.who; })[0];
+      var lk = RI.xray.leaks(xr(), sp).filter(function (l) { return l.level === 'high' && l.col && !(st.leakOk || {})[l.col + ':' + l.kind]; })[0];
       return head + '<p class="small muted">' + u + '</p><table class="lb-race-t"><caption class="ui-sr">Baseline race on your rows</caption>' + d.rows.map(function (r) { return '<tr class="' + (r === best && good ? 'is-best' : r === d.rows[0] ? 'is-lazy' : '') + '"><th scope="row">' + esc(r.who) + '<span>' + esc(r.note) + '</span></th><td class="bar"><i style="width:' + (100 * r.mean / max).toFixed(1) + '%"></i></td><td>' + dg(r.mean) + '<span>± ' + dg(r.sd) + '</span></td></tr>'; }).join('') + '</table>' +
-        '<p class="small"><b>' + (good ? 'Real gain ' + pc(g.mean) + '</b> over the lazy guess, ' + pc(g.low) + ' to ' + pc(g.top) + ' across ' + d.folds + ' folds.' : 'No clear gain.</b> ' + esc(g.who) + ' beat the lazy guess in ' + g.wins + ' of ' + d.folds + ' folds. The columns may not hold the answer.') + ' <span class="muted">Small models on ' + RI.xray.fmt(d.n) + ' of your rows, tested on ' + esc(d.split) + ', in this browser. The code below runs it with the real one.</span></p></div>';
+        '<p class="small"><b>' + (good ? (lk ? 'Gain ' : 'Real gain ') + pc(g.mean) + '</b> over the lazy guess, ' + pc(g.low) + ' to ' + pc(g.top) + ' across ' + d.folds + ' folds.' + (lk ? ' <b>Don\'t trust it yet:</b> <code>' + esc(lk.col) + '</code> may already know the answer. See the Leak check.' : '') : 'No clear gain.</b> ' + esc(g.who) + ' beat the lazy guess in ' + g.wins + ' of ' + d.folds + ' folds. The columns may not hold the answer.') + ' <span class="muted">Small models on ' + RI.xray.fmt(d.n) + ' of your rows, tested on ' + esc(d.split) + ', in this browser. The code below runs it with the real one.</span></p></div>';
     }
     function runRace() {
       var k = raceKey(), x = xr(), sp = spec(); if (!k || race.key === k || !RI.judgeOf(sp) || RI.problem(sp)) return;
@@ -423,7 +424,6 @@
     /* About your pick (RI.explainPick): the reasons are in the person's own columns. */
     function pickHtml() {
       var e = RI.explainPick(spec(), st.pick, xr()); if (!e || e.verdict === 'task') return '';
-      if (e.verdict === 'top' && !e.points.length) return '';
       return '<div class="lb-pick is-' + e.verdict + '"><h3>' + esc(e.title) + '</h3>' + (e.text ? '<p>' + esc(e.text) + '</p>' : '') + (e.points.length ? '<ul>' + e.points.map(function (p) { return '<li>' + p + '</li>'; }).join('') + '</ul>' : '') +
         (e.better ? '<p class="lb-pick-act"><button type="button" class="ui-btn sm" data-pick="' + e.better.slug + '">Try ' + esc(e.better.name) + '</button>' + (e.better.why ? '<span class="muted small">' + esc(e.better.why) + '</span>' : '') + '</p>' : '') +
         (xr() ? '' : '<p class="small muted">Drop your CSV above and this looks at the values too, not only at the column types.</p>') + '</div>';
@@ -610,11 +610,11 @@
       if (e.target.closest('[data-save-ds]')) { saveDataset(); return; }
       if ((t = e.target.closest('[data-leak-fix]'))) { leakFix(t.getAttribute('data-leak-col'), t.getAttribute('data-leak-fix')); return; }
       if ((t = e.target.closest('[data-leak-ok]'))) {
-        st.leakOk = st.leakOk || {}; st.leakOk[t.getAttribute('data-leak-ok')] = true; save(); drawLeaks();
+        st.leakOk = st.leakOk || {}; st.leakOk[t.getAttribute('data-leak-ok')] = true; save(); drawLeaks(); drawS4();
         var lb = view.querySelector('[data-leak-box]'); if (lb) lb.focus({ preventScroll: true });
         return;
       }
-      if (e.target.closest('[data-leak-reset]')) { st.leakOk = {}; save(); drawLeaks(); return; }
+      if (e.target.closest('[data-leak-reset]')) { st.leakOk = {}; save(); drawLeaks(); drawS4(); return; }
       if (e.target.closest('[data-results]')) {  // the link itself opens #results; this hands it the listing's context
         var rm = RI.MODEL[st.pick], rd = RI.derive(spec());
         UI.store.set('results-ctx', { task: spec().task, model: st.pick, target: rd.target || '', snippet_id: null,

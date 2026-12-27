@@ -468,7 +468,7 @@ def class_task_add(class_id, data):
             return C.fail("Pick the column the class should predict.")
         name = re.sub(r"[^A-Za-z0-9._ -]", "", C.text(src.get("name"), 60)) or "class.csv"
         source = {"kind": "file", "name": name, "target": src["target"], "task": src.get("task") if src.get("task") in ("binary", "multiclass", "regression") else "", "columns": facts["columns"], "rows": facts["rows"]}
-        text = src["text"]
+        text = str(src["text"])
     else:
         return C.fail("Pick a dataset, or upload one.")
     title = C.text(data.get("title"), 80) or str(Teaching.BY[source["key"]]["title"] if source["kind"] == "ours" else source["name"])

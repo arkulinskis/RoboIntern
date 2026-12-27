@@ -1610,6 +1610,7 @@ a.ui-card.nb-hunt { display: block; text-decoration: none; color: inherit !impor
 .cw-when { color: var(--c-good); font-size: .92rem; } .cw-when.is-closed { color: var(--c-muted); }
 .cw-reason { padding-left: 14px; border-left: 1px solid var(--c-line); }
 .cw-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 4px 36px; }
+.cw-res > div:empty { display: none; }
 .cw-bars { list-style: none; margin: 0; padding: 0; }
 .cw-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin: 0 0 8px; font-size: .93rem; }
 .cw-bars i { grid-column: 1 / -1; grid-row: 2; height: 7px; background: var(--c-surface-2); border-radius: 4px; overflow: hidden; }
@@ -1628,7 +1629,7 @@ a.ui-card.nb-hunt { display: block; text-decoration: none; color: inherit !impor
 .ls-list { list-style: none; padding: 0; margin: 24px 0; }
 .ls-list a { display: block; padding: 20px 4px; border-top: 1px solid var(--c-line); color: var(--c-ink); text-decoration: none; }
 .ls-list h2 { margin: 0 0 4px; } .ls-list a:hover h2 { color: var(--c-brand); text-decoration: underline; } .ls-list p { margin: 4px 0; max-width: var(--measure); }
-.ls-plan { list-style: none; margin: 0; padding: 0; } .ls-plan li { display: grid; grid-template-columns: 72px 1fr; padding: 6px 0; border-top: 1px solid var(--c-line); font-size: .95rem; }
+.ls-plan { list-style: none; margin: 0; padding: 0; } .ls-plan li { display: grid; grid-template-columns: 104px 1fr; padding: 6px 0; border-top: 1px solid var(--c-line); font-size: .95rem; }
 .ls-acts { margin-top: 14px; }
 .ls-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin: 28px 0 14px; }
 .ls-bar .ui-seg button { min-height: 38px; padding: 6px 16px; border: 0; background: none; color: var(--c-ink); font: 600 .95rem var(--font-body); cursor: pointer; border-radius: 2px; }
@@ -1657,7 +1658,7 @@ a.ui-card.nb-hunt { display: block; text-decoration: none; color: inherit !impor
 
 .mc-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px 56px; align-items: start; }
 .mc-edit > .mc-page { position: sticky; top: calc(var(--header-h) + 16px); }
-.mc-ticks { border: 0; padding: 0; margin: 0; } .mc-ticks legend { font-weight: 600; font-size: 1rem; padding: 0; margin: 0 0 4px; border: 0; }
+.mc-ticks { border: 0; padding: 0; margin: 12px 0 0; } .mc-ticks legend { font-weight: 600; font-size: 1rem; padding: 0; margin: 0 0 4px; border: 0; }
 .mc-tick { display: flex; gap: 10px; align-items: center; min-height: 32px; cursor: pointer; font-weight: 400; margin: 0; } .mc-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--c-brand); } .mc-tick.is-off { color: var(--c-muted); cursor: default; }
 .mc-link, .anvil-role-mc-link { font: .9rem var(--font-mono); overflow-wrap: anywhere; }
 .mc-page { max-width: 760px; padding: clamp(18px, 4vw, 44px); background: var(--c-surface); border: 1px solid var(--c-line); box-shadow: var(--shadow-lg); overflow-wrap: anywhere; }
@@ -1676,7 +1677,7 @@ a.ui-card.nb-hunt { display: block; text-decoration: none; color: inherit !impor
   }
   body, html { background: #fff !important; }
   .ui-header, .ui-footer, .ui-tabbar, .ui-toasts, .ls-head, .ls-bar, .ls-now, .mc-form, .mc-view-acts, .ui-btn, .anvil-role-btn { display: none !important; }
-  .ls, .mc { max-width: none; padding: 0; }
+  .ui-shell { min-height: 0; display: block; } .ls, .mc { max-width: none; padding: 0; }
   .ls-paper, .mc-page { border: 0; box-shadow: none; padding: 0; max-width: none; }
   .mc-edit { display: block; } .mc-edit > .mc-page { position: static; }
   .ls-paper li, .mc-page section { break-inside: avoid; }

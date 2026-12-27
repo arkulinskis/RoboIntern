@@ -101,9 +101,10 @@ class Lessons(LessonsTemplate):
     def _show_slide(self, at):
         n = len(self.d["slides"])
         self.at = max(0, min(n - 1, at))
-        nodes = self.dom_nodes["body"].children   # one per slide, in order
         for i in range(n):
-            nodes[i].className = "ls-slide on" if i == self.at else "ls-slide"
+            el = self.dom_nodes["body"].querySelector("section:nth-of-type(%d)" % (i + 1))
+            if el:
+                el.className = "ls-slide on" if i == self.at else "ls-slide"
         self.say_text.text = self.d["slides"][self.at]["say"]
         self.slide_label.text = "Slide %d of %d" % (self.at + 1, n)
         self.before_button.enabled = self.at > 0
