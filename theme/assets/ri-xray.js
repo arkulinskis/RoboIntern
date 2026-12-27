@@ -493,5 +493,6 @@
     return out.join('\n') + '\n';
   }
 
-  RI.xray = { report: report, read: read, spec: toSpec, signals: signals, leaks: leaks, findings: findings, spark: spark, messy: messy, freq: guessFreq, current: null, fmt: fmt, pct: pct };
+  RI.xray = { report: report, read: read, spec: toSpec, signals: signals, leaks: leaks, findings: findings, spark: spark, messy: messy, freq: guessFreq, current: null, fmt: fmt, pct: pct,
+    _: { values: values, targetOf: targetOf, auc: auc, rng: rng, table: table } };  // for ri-judge.js
 })();

@@ -2117,6 +2117,19 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     if (money.length) o.money = money;
     return Object.keys(o).length ? o : null;
   };
+  /* What a wrong answer costs: {fp, fn} for yes/no, {miss, times} for numbers, {count} for several classes; null = not asked. */
+  RI.cleanJudge = function (j) {
+    if (!j || typeof j !== 'object') return null;
+    var o = {}, num = function (v, lo, hi) { v = Number(v); return v > 0 && isFinite(v) ? Math.round(Math.max(lo, Math.min(hi, v)) * 1000) / 1000 : null; };
+    var fp = num(j.fp, 0.001, 1e9), fn = num(j.fn, 0.001, 1e9), times = num(j.times, 1, 1000);
+    if (fp && fn) { o.fp = fp; o.fn = fn; }
+    if (['even', 'big', 'under', 'over'].indexOf(j.miss) >= 0) { o.miss = j.miss; if (times && (j.miss === 'under' || j.miss === 'over')) o.times = times; }
+    if (j.count === 'rows' || j.count === 'classes') o.count = j.count;
+    return Object.keys(o).length ? o : null;
+  };
+  RI.cleanFair = function (f, cols) {   // up to 3 columns whose groups are compared; never the target, a text or a date
+    return (Array.isArray(f) ? f : []).filter(function (n, i, a) { return a.indexOf(n) === i && cols.some(function (c) { return c.name === n && c.role !== 'target' && c.type !== 'text' && c.type !== 'datetime'; }); }).slice(0, 3);
+  };
   var TYPES = ['numeric', 'categorical', 'datetime', 'boolean', 'text', 'id'], ROLES = ['feature', 'target', 'time', 'group', 'ignore'];
   RI.cleanSpec = function (s) {
     s = s || {};
@@ -2127,7 +2140,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     var num = function (v, lo, hi, d) { v = parseFloat(v); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); };
     return { columns: cols, task: RI.TASKS[s.task] ? s.task : 'regression', freq: RI.FREQ[s.freq] ? s.freq : 'D', horizon: Math.round(num(s.horizon, 1, 1000, 14)),
       rows: RI.ROWS[s.rows] ? s.rows : 'm', weights: { acc: num(w.acc, 0, 1, 1 / 3), interp: num(w.interp, 0, 1, 1 / 3), speed: num(w.speed, 0, 1, 1 / 3) },
-      intervals: !!s.intervals, missing: !!s.missing, tune: !!s.tune, file: String(s.file || 'data.csv').slice(0, 120), read: RI.cleanRead(s.read) };
+      intervals: !!s.intervals, missing: !!s.missing, tune: !!s.tune, file: String(s.file || 'data.csv').slice(0, 120), read: RI.cleanRead(s.read), judge: RI.cleanJudge(s.judge), fair: RI.cleanFair(s.fair, cols) };
   };
   RI.FREQ = {
     H: { name: 'Hourly', season: 24, lags: [1, 2, 3, 24, 48, 168], wins: [24, 168], alias: 'h', look: 168, unit: 'hours' },
@@ -2484,6 +2497,128 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     return '# pip install -r requirements.txt\n' + uniq(r).join('\n') + '\n';
   }
 
+  /* ---------- shared by the tabular listings: what a wrong answer costs, the baseline race, errors by group
+     spec.judge (the Lab's "What does a wrong answer cost?") -> RI.judgeOf(spec).kind:
+       binary: cost (false alarm fp, miss fn) or auc · multiclass: bal or acc · numbers: mae, rmse or pin (under / over)
+     spec.fair = up to 3 columns whose groups are compared in train.py. Values never leave the person's machine. */
+  RI.judgeOf = function (spec) {
+    var j = spec.judge || {}, t = spec.task;
+    if (t === 'binary') return j.fp && j.fn ? { kind: 'cost', fp: j.fp, fn: j.fn } : { kind: 'auc' };
+    if (t === 'multiclass') return { kind: j.count === 'rows' ? 'acc' : 'bal' };
+    if (t !== 'regression' && t !== 'forecast') return null;
+    if (j.miss === 'big') return { kind: 'rmse' };
+    if (j.miss === 'under' || j.miss === 'over') return { kind: 'pin', under: j.miss === 'under' ? j.times || 3 : 1, over: j.miss === 'over' ? j.times || 3 : 1 };
+    return { kind: 'mae' };
+  };
+  RI.fairable = function (spec) { return ['binary', 'multiclass', 'regression'].indexOf(spec.task) >= 0; };
+  function pyNum(x) { return String(x); }
+  var LINEAR = ['linreg', 'ridge', 'lasso', 'enet', 'logreg', 'glm', 'bayesridge'], SLOW = { gp: 1500, svm: 4000, mlp: 10000 };
+  function raceParts(spec, m, d, o) {   // o = {clf, bin, grp, tuned, simple}
+    var j = RI.judgeOf(spec), k = j.kind, L = [], C = [], fair = o.fair;
+    C.push('RACE_FOLDS = 5  # the lazy guess, a simple model and this one meet on the same folds', 'RACE_ROWS = ' + (SLOW[m.slug] || 20000) + '  # at most this many training rows in the race, to keep it quick');
+    if (k === 'cost') C.push('COST_FALSE_ALARM = ' + pyNum(j.fp) + '  # answering the second class when it is not', 'COST_MISS = ' + pyNum(j.fn) + '  # not answering the second class when it is');
+    if (k === 'pin') C.push('COST_UNDER = ' + pyNum(j.under) + '  # what one unit too low costs', 'COST_OVER = ' + pyNum(j.over) + '  # what one unit too high costs');
+    if (fair.length) C.push('GROUP_CHECK = ' + pyList(fair, 14) + '  # errors are compared between these groups (never used as extra features)', 'MIN_GROUP = 30  # smaller groups are named, not judged');
+    // folds
+    L.push('def folds_of(X, y' + (o.grp ? ', groups' : '') + '):', '    """RACE_FOLDS times: which training rows to learn from, and which to check on."""');
+    if (d.time) L.push('    return list(TimeSeriesSplit(RACE_FOLDS).split(X)) if len(y) > 4 * RACE_FOLDS else []  # always checked on later rows');
+    else {
+      if (o.grp) L.push('    k = min(RACE_FOLDS, groups.nunique())', '    if k >= 2:  # a group\'s rows are never on both sides', '        return list(' + (o.clf ? 'StratifiedGroupKFold' : 'GroupKFold') + '(k).split(X, y, groups))');
+      if (o.clf) L.push('    k = min(RACE_FOLDS, int(np.bincount(y).min()))', '    return list(StratifiedKFold(k, shuffle=True, random_state=SEED).split(X, y)) if k >= 2 else []');
+      else L.push('    return list(KFold(RACE_FOLDS, shuffle=True, random_state=SEED).split(X)) if len(y) > 4 * RACE_FOLDS else []');
+    }
+    L.push('', '');
+    if (o.simple) {
+      L.push('def make_simple():', '    """The simple rival: ' + (o.clf ? 'a plain logistic regression' : 'ridge regression') + ' on the same columns' + (o.text ? ', without the text' : '') + '."""',
+        '    numeric = Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())])',
+        '    categorical = OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=10)',
+        '    prep = ColumnTransformer([("num", numeric, NUM_FEATURES), ("cat", categorical, CAT_FEATURES)])',
+        '    return Pipeline([("prep", prep), ("model", ' + (o.clf ? 'LogisticRegression(max_iter=2000)' : 'Ridge()') + ')])', '', '');
+    }
+    // costs
+    if (k === 'cost') {
+      L.push('def cost_of(y, flagged):', '    """Cost per 100 rows, with the two prices at the top of this file."""',
+        '    return 100 * (COST_FALSE_ALARM * np.sum(flagged & (y == 0)) + COST_MISS * np.sum(~flagged & (y == 1))) / max(len(y), 1)', '', '',
+        'def best_cut(y, p):', '    """The cut-off with the lowest cost, on rows the model had not seen when it scored them."""', '    known = ~np.isnan(p)', '    y, p = y[known], p[known]',
+        '    if len(np.unique(y)) < 2:  # nothing to learn from: the rule for well calibrated probabilities', '        return COST_FALSE_ALARM / (COST_FALSE_ALARM + COST_MISS)',
+        '    cuts = np.append(np.unique(np.quantile(p, np.linspace(0, 1, 201))), 1.01)  # 1.01 = never', '    costs = [cost_of(y, p >= c) for c in cuts]',
+        '    return float(cuts[int(np.argmin(costs))])', '', '');
+    } else if (k === 'pin') {
+      L.push('def cost_of(y, guess):', '    """Average cost of a miss, with the two prices at the top of this file (the pinball loss)."""',
+        '    return float(np.mean(np.where(y > guess, COST_UNDER * (y - guess), COST_OVER * (guess - y))))', '', '',
+        'def best_shift(y, guess):', '    """How far to move every prediction so that the dearer mistake happens less often."""', '    left = (y - guess)[~np.isnan(guess)]',
+        '    return float(np.quantile(left, COST_UNDER / (COST_UNDER + COST_OVER))) if len(left) else 0.0', '', '');
+    }
+    // the race
+    var name = { cost: 'cost per 100 rows, lower is better', auc: 'ROC AUC, higher is better', bal: 'balanced accuracy, higher is better', acc: 'accuracy, higher is better', mae: 'mean absolute error, lower is better', rmse: 'RMSE, lower is better', pin: 'cost per row, lower is better' }[k];
+    var lazy = { cost: 'the cheaper of always yes and always no', auc: 'the same score for every row', bal: 'always the most common class', acc: 'always the most common class', mae: 'always the median', rmse: 'always the average', pin: 'always the same number, the best one for these costs' }[k];
+    var high = k === 'auc' || k === 'bal' || k === 'acc';
+    var guess = function (mod, simple) {
+      if (o.bin) return mod + '.predict_proba(X.iloc[check])[:, 1]';
+      if (o.clf) return 'np.asarray(' + mod + '.predict(X.iloc[check])).ravel().astype(int)';
+      return simple ? mod + '.predict(X.iloc[check])' : 'predict_rows(' + mod + ', X.iloc[check])[0]';
+    };
+    var fitCall = 'fit(X.iloc[learn], y[learn]' + (o.tuned ? ', params' : '') + ')';
+    L.push('def race(X, y' + (o.grp ? ', groups' : '') + (o.tuned ? ', params' : '') + '):',
+      '    """The laziest guess first, then ' + (o.simple ? 'a simple model, then ' : '') + 'this model, on the same folds: what does it really add?',
+      '    Returns the rows used and, for each, the answer of a model that had not seen it (NaN if no fold checked it)."""',
+      '    rows = np.arange(len(y))', '    if len(rows) > RACE_ROWS:',
+      d.time ? '        rows = rows[-RACE_ROWS:]  # the most recent ones' : '        rows = np.sort(np.random.default_rng(SEED).choice(rows, RACE_ROWS, replace=False))',
+      '    X, y = X.iloc[rows], y[rows]' + (o.grp ? '\n    groups = groups.iloc[rows]' : ''), '    unseen = {' + (o.simple ? '"simple model": np.full(len(y), np.nan), ' : '') + '"this model": np.full(len(y), np.nan)}', '    folds, table = [], []',
+      '    for learn, check in folds_of(X, y' + (o.grp ? ', groups' : '') + '):');
+    if (o.clf) L.push('        if len(np.unique(y[learn])) < len(np.unique(y))' + (o.bin ? ' or len(np.unique(y[check])) < 2' : '') + ':', '            continue  # a class is missing from this fold');
+    if (o.simple) L.push('        simple = make_simple().fit(X.iloc[learn], y[learn])', '        unseen["simple model"][check] = ' + guess('simple', true));
+    L.push('        model = ' + fitCall, '        unseen["this model"][check] = ' + guess('model'), '        folds.append((learn, check))');
+    L.push('    for i, (learn, check) in enumerate(folds):', '        truth, row = y[check], {}');
+    if (k === 'cost') L.push('        row["lazy guess"] = min(cost_of(truth, np.full(len(check), answer)) for answer in (True, False))',
+      '        others = [c for ' + (d.time ? '_, c in folds[:i]' : 'j, (_, c) in enumerate(folds) if j != i') + ']  # the cut-off never comes from the rows it is judged on',
+      '        others = np.concatenate(others) if others else np.array([], dtype=int)',
+      '        for who, p in unseen.items():', '            row[who] = cost_of(truth, p[check] >= best_cut(y[others], p[others]))');
+    else if (k === 'pin') L.push('        always = np.quantile(y[learn], COST_UNDER / (COST_UNDER + COST_OVER))', '        row["lazy guess"] = cost_of(truth, np.full(len(check), always))',
+      '        others = [c for ' + (d.time ? '_, c in folds[:i]' : 'j, (_, c) in enumerate(folds) if j != i') + ']  # the shift never comes from the rows it is judged on',
+      '        others = np.concatenate(others) if others else np.array([], dtype=int)',
+      '        for who, p in unseen.items():', '            row[who] = cost_of(truth, p[check] + best_shift(y[others], p[others]))');
+    else if (k === 'auc') L.push('        row["lazy guess"] = 0.5', '        for who, p in unseen.items():', '            row[who] = roc_auc_score(truth, p[check])');
+    else {
+      var fn = { bal: 'balanced_accuracy_score(truth, {})', acc: 'accuracy_score(truth, {})', mae: 'mean_absolute_error(truth, {})', rmse: 'np.sqrt(mean_squared_error(truth, {}))' }[k];
+      L.push('        always = np.full(len(check), ' + { bal: 'np.bincount(y[learn]).argmax()', acc: 'np.bincount(y[learn]).argmax()', mae: 'np.median(y[learn])', rmse: 'np.mean(y[learn])' }[k] + ')',
+        '        row["lazy guess"] = ' + fn.replace('{}', 'always'), '        for who, p in unseen.items():', '            row[who] = ' + fn.replace('{}', 'p[check]' + (o.clf ? '.astype(int)' : '')));
+    }
+    L.push('        table.append(row)', '    if not table:', '        print("\\nBaseline race: skipped, too few rows to make folds")', '        return rows, unseen["this model"]', '    t = pd.DataFrame(table)',
+      '    print(f"\\nBaseline race ({len(t)} folds of the training rows, ' + name + '):")', '    notes = {"lazy guess": "' + lazy + '"' + (o.simple ? ', "simple model": "' + (o.clf ? 'logistic regression' : 'ridge') + ' on the same columns"' : '') + '}',
+      '    for who in t:', '        note = f"   ({notes[who]})" if who in notes else ""', '        print(f"  {who:<13} {t[who].mean():>12,.4f}  +/- {t[who].std(ddof=0):,.4f}{note}")',
+      '    lazy, mine = t["lazy guess"], t["this model"]',
+      high ? '    gain, share = mine - lazy, (mine - lazy) / (1 - lazy).clip(lower=1e-9)  # share: how far from the lazy guess to perfect' : '    gain, share = lazy - mine, (lazy - mine) / lazy.clip(lower=1e-9)  # share: how much of the lazy guess\'s ' + (k === 'cost' || k === 'pin' ? 'cost' : 'error') + ' is gone',
+      '    print(f"  real gain     {gain.mean():>+12,.4f}  ({share.mean():+.1%}; {share.min():+.1%} to {share.max():+.1%} across the folds; better in {int((gain > 0).sum())} of {len(t)})")',
+      '    return rows, unseen["this model"]', '', '');
+    // errors by group
+    if (fair.length) {
+      L.push('def group_names(column):', '    """The groups of one column: its values, or four equal parts of a number such as age."""',
+        '    if pd.api.types.is_numeric_dtype(column) and column.nunique() > 8:', '        column = pd.qcut(column, 4, duplicates="drop").astype(object)',
+        '    column = column.where(column.notna(), "(blank)").astype(str)', '    common = column.value_counts().index[:10]', '    return column.where(column.isin(common), "(all others)").to_numpy()', '', '');
+      if (o.clf) L.push('def spread(hits, z):', '    """The range a share can lie in (Wilson\'s interval: it stays honest in small groups)."""', '    n, p = len(hits), hits.mean()', '    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n))',
+        '    return max(0.0, (p + z * z / (2 * n) - half) / (1 + z * z / n)), min(1.0, (p + z * z / (2 * n) + half) / (1 + z * z / n))', '', '');
+      else L.push('def spread(misses, z):', '    """The range the average can lie in, from how much single rows differ."""', '    half = z * misses.std(ddof=1) / np.sqrt(len(misses))', '    return misses.mean() - half, misses.mean() + half', '', '');
+      var f1 = o.clf ? '{100 * {v}:.1f}%' : '{{v}:,.4f}';
+      L.push('def errors_by_group(rows, checks):', '    """Is the model wrong more often for some groups? checks = {name: (which rows count, ' + (o.clf ? '1 where it went wrong' : 'the miss per row') + ')}."""',
+        '    print(f"\\nErrors by group ({len(rows):,} rows, each predicted by a model that had not seen it):")',
+        '    for column in GROUP_CHECK:', '        names = group_names(rows[column])', '        for what, (counts, miss) in checks.items():', '            print(f"  {column}, {what}:")', '            seen = []',
+        '            for g in pd.unique(names[np.argsort(names, kind="stable")]):', '                v = miss[counts & (names == g)].astype(float)',
+        '                if len(v) < MIN_GROUP:', '                    print(f"    {g:<24} too few rows to say (n {len(v)}, under {MIN_GROUP})")', '                    continue',
+        '                lo, hi = spread(v, 1.96)', '                seen.append((v.mean(), g, v))',
+        '                print(f"    {g:<24} ' + f1.replace('{v}', 'v.mean()') + '   (' + f1.replace('{v}', 'lo') + ' to ' + f1.replace('{v}', 'hi') + ')   n {len(v):,}")',
+        '            if len(seen) < 2:', '                print("    not enough groups of that size to compare")', '                continue',
+        '            (low, a, va), (high, b, vb) = min(seen, key=lambda s: s[0]), max(seen, key=lambda s: s[0])',
+        '            z = NormalDist().inv_cdf(1 - 0.05 / (len(seen) * (len(seen) - 1)))  # stricter when many pairs are compared',
+        '            (alo, ahi), (blo, bhi) = spread(va, z), spread(vb, z)', '            gap = high - low', '            least, most = gap - np.hypot(high - blo, ahi - low), gap + np.hypot(bhi - high, low - alo)',
+        '            verdict = "probably more than chance" if least > 0 else "could be chance"',
+        '            print(f"    gap ' + (o.clf ? '{100 * gap:.1f} points' : '{gap:,.4f}') + ' between {a} and {b} (' + (o.clf ? '{100 * least:+.1f} to {100 * most:+.1f}' : '{least:+,.4f} to {most:+,.4f}') + '): {verdict}")',
+        '    print("  A gap is a question, not a verdict. Look at: fewer training rows for that group, columns that mean something")',
+        '    print("  else for them, answers recorded differently, or a real difference. No gap does not prove the model is fair.")', '', '');
+    }
+    return { config: C, body: L };
+  }
+
   /* ---------- template: tabular regression / classification */
   function genTab(spec, m, d, title) {
     var e = EST[m.slug], clf = spec.task !== 'regression', bin = spec.task === 'binary';
@@ -2502,26 +2637,32 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     var grp = d.groups.length > 0, grpCv = grp && tuned && !d.time, gcvName = clf ? 'StratifiedGroupKFold' : 'GroupKFold';
     var GROUP_LINE = '    print(f"{group_key(df).nunique():,} groups in {GROUPS}: each one stays on one side of the split")';
     var scoring = !clf ? 'neg_mean_absolute_error' : bin ? 'roc_auc' : 'balanced_accuracy';
+    var judge = RI.judgeOf(spec), costs = judge.kind === 'cost', pin = judge.kind === 'pin', fair = (spec.fair || []).slice();
+    var simple = LINEAR.indexOf(m.slug) < 0 && !!(d.num.length || d.bool.length || d.cat.length || dates.length);
+    var rp = raceParts(spec, m, d, { clf: clf, bin: bin, grp: grp && !d.time, tuned: tuned, simple: simple, fair: fair, text: d.txt.length > 0 });
     var L = [];
     L.push(header(spec, m, d, title, ['', 'Run:', '    pip install -r requirements.txt', '    python train.py             # ' + (tuned ? 'tunes by cross-validation, ' : '') + 'evaluates on a holdout, then trains on everything -> model.joblib',
       '    python predict.py new.csv   # predictions for new rows -> predictions.csv']));
-    L.push('import warnings', '', 'import joblib', 'import numpy as np');
+    L.push('import warnings');
+    if (fair.length) L.push('from statistics import NormalDist');
+    L.push('', 'import joblib', 'import numpy as np');
     if (tuned) L.push('import optuna');
     L.push('import pandas as pd');
-    if (!e.cat) L.push('from sklearn.compose import ColumnTransformer');
+    if (!e.cat || simple) L.push('from sklearn.compose import ColumnTransformer');
     if (!e.cat && text.length && e.dense) L.push('from sklearn.decomposition import TruncatedSVD');
     if (!e.cat && text.length) L.push('from sklearn.feature_extraction.text import TfidfVectorizer');
-    if (!e.cat && !e.nan) L.push('from sklearn.impute import SimpleImputer');
+    if ((!e.cat && !e.nan) || simple) L.push('from sklearn.impute import SimpleImputer');
+    if (simple) L.push('from sklearn.linear_model import ' + (clf ? 'LogisticRegression' : 'Ridge'));
     L.push('from sklearn.inspection import permutation_importance');
     L.push(clf ? 'from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, log_loss, roc_auc_score'
       : 'from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score');
-    var msel = ['train_test_split'].concat(tuned ? [cvName, 'cross_val_score'] : [], grp ? ['GroupShuffleSplit'] : [], grpCv ? [gcvName] : []);
+    var msel = ['train_test_split', cvName].concat(tuned ? ['cross_val_score'] : [], grp ? ['GroupShuffleSplit'] : [], grp && !d.time ? [gcvName] : []);
     L.push('from sklearn.model_selection import ' + msel.sort().join(', '));
-    if (!e.cat) L.push('from sklearn.pipeline import Pipeline');
+    if (!e.cat || simple) L.push('from sklearn.pipeline import Pipeline');
     var pre = [];
     if (clf) pre.push('LabelEncoder');
-    if (!e.cat) pre.push(e.tree ? 'OrdinalEncoder' : 'OneHotEncoder');
-    if (!e.cat && !e.tree) pre.push('StandardScaler');
+    if (!e.cat && e.tree) pre.push('OrdinalEncoder');
+    if ((!e.cat && !e.tree) || simple) pre.push('OneHotEncoder', 'StandardScaler');
     if (pre.length) L.push('from sklearn.preprocessing import ' + pre.sort().join(', '));
     L.push(e.imp, '', 'warnings.filterwarnings("ignore")', '');
     L.push('DATA = ' + py(spec.file));
@@ -2542,6 +2683,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     L.push('FEATURES = NUM_FEATURES + CAT_FEATURES + TEXT');
     if (e.nan && m.slug === 'hgb') L.push('CAT_INDEX = list(range(len(NUM_FEATURES), len(NUM_FEATURES) + len(CAT_FEATURES)))  # columns after the numeric block');
     L.push('SEED = 42', 'TEST_SIZE = 0.2');
+    L = L.concat(rp.config);
     if (ivals && !e.std && !e.quant) L.push('COVERAGE = 0.9  # split-conformal interval: about 90% of new values should land inside');
     if (tuned) L = L.concat(tuneConfig(40, 900, 5, 'cross-validated Optuna search on the training rows first'), ['SCORING = ' + py(scoring) + '  # what the search maximises']);
     L.push('', boolParse(), '', '');
@@ -2604,6 +2746,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
     if (e.quant) L.push('def fit(X, y' + (tuned ? ', params=None' : '') + '):', '    """Three LightGBM models on the pinball loss: P10, P50, P90."""', '    return {name: ' + (tuned ? 'with_params(make_model(alpha), params or {})' : 'make_model(alpha)') + '.fit(X, y) for name, alpha in (("lo", 0.1), ("mid", 0.5), ("hi", 0.9))}', '', '');
     else if (tuned) L.push('def fit(X, y, params=None):', '    return with_params(make_model(), params or {}).fit(X, y)', '', '');
     else L.push('def fit(X, y):', '    return make_model().fit(X, y)', '', '');
+    L = L.concat(rp.body);
     // split
     if (grp) L.push('def group_key(df):', '    """One key per row: its group (several g columns are joined into one key)."""',
       '    if len(GROUPS) == 1:', '        return df[GROUPS[0]].astype(str)', '    return df[GROUPS].astype(str).agg("|".join, axis=1)', '', '');
@@ -2658,21 +2801,43 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       L.push('    train, test = split(df)');
       L.push('    y_train, y_test = encoder.transform(train[TARGET]), encoder.transform(test[TARGET])');
       if (tuned) L.push('    params = {}', '    if TUNE:', '        print(f"\\nTuning ({FOLDS}-fold CV, up to {TUNE_TRIALS} trials):")', '        params = tune(train[FEATURES], y_train' + (grpCv ? ', group_key(train)' : '') + ')');
+      L.push('    ' + (costs || fair.length ? 'rows, unseen = ' : '') + 'race(train[FEATURES], y_train' + (grp && !d.time ? ', group_key(train)' : '') + (tuned ? ', params' : '') + ')  # the baseline comes first');
       L.push('    model = fit(train[FEATURES], y_train' + (tuned ? ', params' : '') + ')');
       L.push('    print(f"\\nHoldout ({len(test):,} rows):")');
       L.push('    evaluate(model, test[FEATURES], y_test, y_train, encoder.classes_)');
+      if (costs) L.push('    cut = best_cut(y_train[rows], unseen)  # from training rows only: the holdout stays a fair test', '    flagged = model.predict_proba(test[FEATURES])[:, 1] >= cut',
+        '    yes, no = encoder.classes_[1], encoder.classes_[0]',
+        '    print(f"  cost per 100 rows  {cost_of(y_test, flagged):,.4f}   (always \'{no}\': {cost_of(y_test, np.full(len(y_test), False)):,.4f}, always \'{yes}\': {cost_of(y_test, np.full(len(y_test), True)):,.4f})")',
+        '    print(f"  cut-off            {cut:.4f}   (answer \'{yes}\' from this score on; calibrated scores would use {COST_FALSE_ALARM / (COST_FALSE_ALARM + COST_MISS):.4f})")',
+        '    print(f"  misses             {np.sum(~flagged & (y_test == 1))} of {np.sum(y_test == 1)}, false alarms {np.sum(flagged & (y_test == 0))} of {np.sum(y_test == 0)}")');
+      if (fair.length) {
+        L.push('    known = ~np.isnan(unseen)', '    checked, truth = pd.concat([train.iloc[rows[known]], test]), np.concatenate([y_train[rows[known]], y_test])');
+        if (costs) L.push('    answer = np.concatenate([unseen[known] >= cut, flagged]).astype(int)');
+        else if (bin) L.push('    answer = np.concatenate([unseen[known] >= 0.5, model.predict_proba(test[FEATURES])[:, 1] >= 0.5]).astype(int)');
+        else L.push('    answer = np.concatenate([unseen[known], np.asarray(model.predict(test[FEATURES])).ravel()]).astype(int)');
+        L.push('    errors_by_group(checked, {', '        "wrong answers": (np.full(len(truth), True), answer != truth),');
+        if (bin) L.push('        f"missed among real \'{encoder.classes_[1]}\'": (truth == 1, answer != 1),', '        f"false alarms among real \'{encoder.classes_[0]}\'": (truth == 0, answer != 0),');
+        L.push('    })');
+      }
       L.push('    print("\\nWhat the model leans on:")', '    explain(model, test[FEATURES], y_test)');
       L.push('', '    final = fit(df[FEATURES], encoder.transform(df[TARGET])' + (tuned ? ', params' : '') + ')  # all data for the model you deploy');
-      L.push('    joblib.dump({"model": final, "features": FEATURES, "encoder": encoder' + (tuned ? ', "params": params' : '') + '}, "model.joblib")');
+      L.push('    joblib.dump({"model": final, "features": FEATURES, "encoder": encoder' + (costs ? ', "cut": cut' : '') + (tuned ? ', "params": params' : '') + '}, "model.joblib")');
     } else {
       L.push('    df[TARGET] = pd.to_numeric(df[TARGET], errors="coerce")', '    df = df.dropna(subset=[TARGET])');
       L.push('    print(f"{len(df):,} rows, {TARGET}: mean {df[TARGET].mean():,.3f}, sd {df[TARGET].std():,.3f}")');
       if (grp && !d.time) L.push(GROUP_LINE);
       L.push('    train, test = split(df)');
       if (tuned) L.push('    params = {}', '    if TUNE:', '        print(f"\\nTuning ({FOLDS}-fold CV, up to {TUNE_TRIALS} trials):")', '        params = tune(train[FEATURES], train[TARGET]' + (grpCv ? ', group_key(train)' : '') + ')');
+      L.push('    y_train = train[TARGET].to_numpy(float)');
+      L.push('    ' + (pin || fair.length ? 'rows, unseen = ' : '') + 'race(train[FEATURES], y_train' + (grp && !d.time ? ', group_key(train)' : '') + (tuned ? ', params' : '') + ')  # the baseline comes first');
       L.push('    model = fit(train[FEATURES], train[TARGET]' + (tuned ? ', params' : '') + ')');
       L.push('    print(f"\\nHoldout ({len(test):,} rows):")');
-      L.push('    resid = evaluate(model, test[FEATURES], test[TARGET].to_numpy(), train[TARGET])');
+      L.push('    ' + (pin || fair.length || (ivals && !e.std && !e.quant) ? 'resid = ' : '') + 'evaluate(model, test[FEATURES], test[TARGET].to_numpy(), train[TARGET])');
+      if (pin) L.push('    shift = best_shift(y_train[rows], unseen)  # from training rows only: the holdout stays a fair test', '    truth = test[TARGET].to_numpy(float)', '    guess = truth - resid + shift',
+        '    print(f"  cost per row       {cost_of(truth, guess):,.4f}   (without the shift: {cost_of(truth, truth - resid):,.4f})")',
+        '    print(f"  shift              {shift:+,.4f}   (added to every prediction, because one side costs more)")');
+      if (fair.length) L.push('    known = ~np.isnan(unseen)', '    checked = pd.concat([train.iloc[rows[known]], test])', '    miss = np.concatenate([unseen[known] - y_train[rows[known]], -resid])' + (pin ? ' + shift' : ''), '    everyone = np.full(len(miss), True)',
+        '    errors_by_group(checked, {"typical miss": (everyone, np.abs(miss)), "too high (+) or too low (-)": (everyone, miss)})');
       L.push('    print("\\nWhat the model leans on:")', '    explain(model, test[FEATURES], test[TARGET].to_numpy())');
       if (ivals && !e.std && !e.quant) {
         L.push('    # split conformal: the COVERAGE-quantile of absolute holdout errors becomes a ± band');
@@ -2680,7 +2845,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
         L.push('    print(f"  {COVERAGE:.0%} interval: prediction +/- {q:,.4f}")');
       }
       L.push('', '    final = fit(df[FEATURES], df[TARGET]' + (tuned ? ', params' : '') + ')  # all data for the model you deploy');
-      L.push('    joblib.dump({"model": final, "features": FEATURES' + (ivals && !e.std && !e.quant ? ', "conformal_q": q' : '') + (tuned ? ', "params": params' : '') + '}, "model.joblib")');
+      L.push('    joblib.dump({"model": final, "features": FEATURES' + (ivals && !e.std && !e.quant ? ', "conformal_q": q' : '') + (pin ? ', "shift": shift' : '') + (tuned ? ', "params": params' : '') + '}, "model.joblib")');
     }
     L.push('    print("\\nSaved model.joblib. Next: python predict.py new.csv")', '', '');
     L.push('if __name__ == "__main__":', '    main()', '');
@@ -2694,10 +2859,11 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       'def main(path, out="predictions.csv"):', '    check_columns(path)', '    bundle = joblib.load("model.joblib")', '    df = load(path)', '    X = add_features(df)[bundle["features"]]', '    result = df.copy()']);
     if (clf) {
       P.push('    model, encoder = bundle["model"], bundle["encoder"]');
-      P.push('    result["prediction"] = encoder.inverse_transform(np.asarray(model.predict(X)).ravel().astype(int))');
+      if (costs) P.push('    # the cut-off train.py found for what a miss and a false alarm cost, not the usual 0.5', '    result["prediction"] = encoder.inverse_transform((model.predict_proba(X)[:, 1] >= bundle["cut"]).astype(int))');
+      else P.push('    result["prediction"] = encoder.inverse_transform(np.asarray(model.predict(X)).ravel().astype(int))');
       P.push('    if hasattr(model, "predict_proba"):', '        proba = model.predict_proba(X)', '        for i, label in enumerate(encoder.classes_):', '            result[f"p_{label}"] = proba[:, i]');
     } else {
-      P.push('    pred, lo, hi = predict_rows(bundle["model"], X)', '    result["prediction"] = pred');
+      P.push('    pred, lo, hi = predict_rows(bundle["model"], X)', '    result["prediction"] = pred' + (pin ? ' + bundle["shift"]  # moved to the side where a miss costs less' : ''));
       if (ivals) {
         if (e.std || e.quant) P.push('    result["lower"], result["upper"] = lo, hi');
         else P.push('    q = bundle["conformal_q"]', '    result["lower"], result["upper"] = pred - q, pred + q');
@@ -2716,6 +2882,29 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       'HORIZON = ' + spec.horizon + '  # ' + f.unit + ' to forecast', 'SEASON = ' + f.season + '  # season length for ' + f.name.toLowerCase() + ' data',
       'FREQ = ' + py(f.alias) + '  # pandas frequency, used when future timestamps have to be generated'];
     return L.concat(extra || []);
+  }
+  /* The baseline race of a forecasting listing: last season again and the model, at RACE_FOLDS earlier cut-offs.
+     o = {call: lines that set `yhat` for one series or `fc` for all, need: Python for the shortest history, tuned} */
+  function fcRace(spec, o) {
+    var j = RI.judgeOf(spec), k = j.kind, name = { mae: 'mean absolute error', rmse: 'RMSE', pin: 'cost per period' }[k], par = o.tuned ? ', params' : '';
+    var C = ['RACE_FOLDS = 3  # the lazy guess and this model meet at this many earlier cut-offs'].concat(o.all ? [] : ['RACE_SERIES = 20  # at most this many series in the race, to keep it quick']);
+    if (k === 'pin') C.push('COST_UNDER = ' + j.under + '  # what one unit too low costs', 'COST_OVER = ' + j.over + '  # what one unit too high costs');
+    var L = ['def miss_of(y, f):', '    """How bad a forecast is: ' + name + (k === 'pin' ? ', with the two prices at the top of this file' : '') + '."""',
+      k === 'pin' ? '    return np.nanmean(np.where(y > f, COST_UNDER * (y - f), COST_OVER * (f - y)))' : k === 'rmse' ? '    return np.sqrt(np.nanmean((y - f) ** 2))' : '    return np.nanmean(np.abs(y - f))', '', '',
+      'def race(df' + par + '):', '    """The laziest forecast first (last season again), then this model, at earlier cut-offs: what does it really add?', '    Returns the misses (truth minus forecast) of forecasts made without seeing those periods."""',
+      '    times, table, left = np.sort(df[TIME].unique()), [], []', '    for k in range(RACE_FOLDS, 0, -1):', '        start = len(times) - k * HORIZON', '        if start <= ' + o.need + ':', '            continue  # not enough history before this cut-off',
+      '        hist, fut = df[df[TIME] < times[start]], df[(df[TIME] >= times[start]) & (df[TIME] <= times[start + HORIZON - 1])]'];
+    if (o.all) L.push('        fc = recursive_forecast(fit(hist' + par + '), hist, fut.drop(columns=[TARGET]))', '        res = fut.merge(fc[SERIES + [TIME, "forecast"]], on=SERIES + [TIME])', '        lazy, mine = [], []',
+      '        for key, s in res.groupby(SERIES, sort=False):', '            y, h = s[TARGET].to_numpy(float), rows_of(hist, key)[TARGET].to_numpy(float)', '            if not len(h):', '                continue', '            f = s["forecast"].to_numpy(float)');
+    else L.push('        lazy, mine = [], []', '        for key, s in list(fut.groupby(SERIES, sort=False))[:RACE_SERIES]:', '            s, past = s.dropna(subset=[TARGET]), rows_of(hist, key).dropna(subset=[TARGET])', '            if not len(s) or len(past) <= max(2 * SEASON, 8):', '                continue',
+      '            y, h = s[TARGET].to_numpy(float), past[TARGET].to_numpy(float)', '            f = np.asarray(fit_forecast(past, s' + par + ')[0], float)');
+    L.push('            lazy.append(miss_of(y, seasonal_naive(h, len(y))))', '            mine.append(miss_of(y, f))', '            left.append(y - f)', '        if mine:', '            table.append({"lazy guess": np.mean(lazy), "this model": np.mean(mine)})',
+      '    if not table:', '        print("\\nBaseline race: skipped, too little history for earlier cut-offs")', '        return np.array([])', '    t = pd.DataFrame(table)',
+      '    print(f"\\nBaseline race ({len(t)} earlier cut-offs, ' + name + ', lower is better):")', '    print(f"  lazy guess    {t[\'lazy guess\'].mean():>12,.4f}  +/- {t[\'lazy guess\'].std(ddof=0):,.4f}   (last season again)")',
+      '    print(f"  this model    {t[\'this model\'].mean():>12,.4f}  +/- {t[\'this model\'].std(ddof=0):,.4f}")', '    gain = t["lazy guess"] - t["this model"]', '    share = gain / t["lazy guess"].clip(lower=1e-9)',
+      '    print(f"  real gain     {gain.mean():>+12,.4f}  ({share.mean():+.1%}; {share.min():+.1%} to {share.max():+.1%} across the cut-offs; better in {int((gain > 0).sum())} of {len(t)})")',
+      '    return np.concatenate(left)', '', '');
+    return { config: C, body: L };
   }
   function fcLoad(statics) {
     return ['def load(path):', READ.lines, '    df[TIME] = pd.to_datetime(df[TIME], errors="coerce"' + READ.dates + ')', '    df = df.dropna(subset=[TIME])',
@@ -2741,6 +2930,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       'def report(table):', '    t = pd.DataFrame(table)', '    print(f"\\nHoldout: last {HORIZON} periods of {len(t)} series")',
       '    print(f"  MAE    {t.mae.mean():,.4f}   (seasonal naive: {t.naive_mae.mean():,.4f}, skill {1 - t.mae.mean() / t.naive_mae.mean():+.1%})")',
       '    print(f"  RMSE   {t.rmse.mean():,.4f}")', '    print(f"  sMAPE  {t.smape.mean():.2f}%")', '    print(f"  MASE   {t.mase.mean():.3f}   (< 1 beats the naive benchmark)")',
+      '    if len(t) > 1:', '        skill = 1 - t.mae / t.naive_mae.clip(lower=1e-9)', '        print(f"  per series: better than naive in {int((skill > 0).sum())} of {len(t)}, skill {skill.min():+.1%} to {skill.max():+.1%}")',
       '    if "coverage" in t:', '        print(f"  interval coverage {t.coverage.mean():.1%} (target {1 - ALPHA:.0%})")', '    return t'];
   }
 
@@ -2782,6 +2972,8 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       'KEY_DRIVERS = ' + pyList(d.key, 14) + '  # ★ the columns you highlighted',
       'LAGS = ' + JSON.stringify(f.lags), 'WINDOWS = ' + JSON.stringify(f.wins), 'SERIES = GROUPS or ["_series"]', 'SEED = 42']));
     if (d.txt.length || d.dates.length) L.push('# not used for forecasting: ' + d.txt.concat(d.dates).join(', '));
+    var rp = fcRace(spec, { all: true, need: 'max(LAGS + WINDOWS)', tuned: tuned }), pin = RI.judgeOf(spec).kind === 'pin';
+    L = L.concat(rp.config);
     if (ivals || e.quant) L.push('ALPHA = 0.1  # 90% intervals');
     if (tuned) L = L.concat(tuneConfig(30, 1200, 3, 'Optuna search scored by a rolling-origin backtest (FOLDS cutoffs, HORIZON apart)'));
     L.push('', 'CALENDAR = ' + pyList(calByFreq.map(function (c) { return c[0]; }), 11));
@@ -2852,20 +3044,25 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
         '    def objective(trial):', '        return backtest(search_space(trial), history)', '');
       L = L.concat(studyLines('minimize', 'backtest MAE'), ['', '']);
     }
+    L = L.concat(rp.body);
     L.push('def main():', '    df = load(DATA).dropna(subset=[TARGET])', '    times = np.sort(df[TIME].unique())',
       '    cutoff = times[-HORIZON]', '    train, test = df[df[TIME] < cutoff], df[df[TIME] >= cutoff]',
       '    print(f"{len(df):,} rows, {df.groupby(SERIES).ngroups} series, holdout from {pd.Timestamp(cutoff).date()}")');
     if (tuned) L.push('    params = {}', '    if TUNE:', '        print(f"\\nTuning ({FOLDS} backtest folds, up to {TUNE_TRIALS} trials):")', '        params = tune(train)');
+    L.push('    ' + (pin ? 'left = ' : '') + 'race(train' + (tuned ? ', params' : '') + ')  # the baseline comes first');
     L.push('    model = fit(train' + (tuned ? ', params' : '') + ')', '    fc = recursive_forecast(model, train, test.drop(columns=[TARGET]))',
       '    res = test.merge(fc[SERIES + [TIME, "forecast", "lo", "hi"]], on=SERIES + [TIME])', '    table = []',
       '    for key, s in res.groupby(SERIES, sort=False):', '        hist = rows_of(train, key)[TARGET].to_numpy(float)', '        y, f = s[TARGET].to_numpy(float), s["forecast"].to_numpy(float)',
       '        row = scores(y, f, seasonal_naive(hist, len(y)), hist)');
     if (ivals && !conformal) L.push('        row["coverage"] = np.mean((y >= s["lo"]) & (y <= s["hi"]))');
     L.push('        table.append(row)', '    report(table)');
+    if (pin) L.push('    # one side costs more, so every forecast moves to the cheaper side; the size comes from the race, not from the holdout',
+      '    shift = float(np.nanquantile(left, COST_UNDER / (COST_UNDER + COST_OVER))) if len(left) else 0.0', '    y, f = res[TARGET].to_numpy(float), res["forecast"].to_numpy(float)',
+      '    print(f"  cost per row       {miss_of(y, f + shift):,.4f}   (without the shift: {miss_of(y, f):,.4f})")', '    print(f"  shift              {shift:+,.4f}   (added to every forecast, because one side costs more)")');
     if (conformal) L.push('    # split conformal: |error| quantile on the holdout becomes the ± band', '    err = np.abs(res[TARGET] - res["forecast"]).dropna()',
       '    q = float(np.quantile(err, min(1.0, (1 - ALPHA) * (len(err) + 1) / len(err))))', '    print(f"  {1 - ALPHA:.0%} interval: forecast +/- {q:,.4f}")');
     L.push('', '    final = fit(df' + (tuned ? ', params' : '') + ')  # refit on everything, including the holdout');
-    L.push('    joblib.dump({"model": final' + (conformal ? ', "conformal_q": q' : '') + (tuned ? ', "params": params' : '') + '}, "model.joblib")');
+    L.push('    joblib.dump({"model": final' + (conformal ? ', "conformal_q": q' : '') + (pin ? ', "shift": shift' : '') + (tuned ? ', "params": params' : '') + '}, "model.joblib")');
     L.push('    print("\\nSaved model.joblib. Next: python predict.py")', '', '', 'if __name__ == "__main__":', '    main()', '');
     var P = ['"""Forecast the next HORIZON periods of every series.', '', '    python predict.py [history.csv] [future.csv]', '',
       'history.csv  recent rows in the training format (default: ' + spec.file + '); at least ' + (Math.max.apply(null, f.lags.concat(f.wins)) + 1) + ' periods per series.',
@@ -2876,6 +3073,7 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       '    future = make_future(history, load(future_path) if future_path else None)', '    fc = recursive_forecast(bundle["model"], history, future)',
       '    cols = SERIES + [TIME, "forecast"]' + (ivals ? ' + ["lo", "hi"]' : '')];
     if (conformal) P.push('    q = bundle["conformal_q"]', '    fc["lo"], fc["hi"] = fc["forecast"] - q, fc["forecast"] + q');
+    if (pin) P.push('    fc["forecast"] += bundle["shift"]  # moved to the side where a miss costs less');
     P.push('    result = fc[cols] if GROUPS else fc[cols].drop(columns=["_series"])', '    result.to_csv(out, index=False)',
       '    print(f"Wrote {len(result):,} forecasts to {out}")', '', '', 'if __name__ == "__main__":', '    main(*sys.argv[1:3])', '');
     return { train: L.join('\n'), predict: P.join('\n'), requirements: req(m, ['joblib>=1.3', 'scikit-learn>=1.4'], tuned) };
@@ -2941,6 +3139,8 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
       m.slug === 'var' ? 'OTHERS = ' + pyList(others, 9) + '  # modelled jointly with the target' : null,
       'SERIES = GROUPS or ["_series"]', 'ALPHA = 0.1  # 90% intervals', 'PARAMS = ' + F.params + (tuned ? '' : '')].filter(Boolean)));
     if (tuned) L = L.concat(['SEED = 42'], tuneConfig(25, 1200, 3, 'Optuna search scored by a rolling-origin backtest (mean MASE)'));
+    var rp = m.slug === 'naive' ? null : fcRace(spec, { need: 'max(2 * SEASON, 8)', tuned: tuned });
+    if (rp) L = L.concat(rp.config);
     L.push('', boolParse(), '', '');
     L = L.concat(fcLoad(false).map(function (l) { return m.slug === 'var' ? l.replace('for c in KNOWN + PAST:', 'for c in KNOWN + PAST + OTHERS:') : l; }));
     L.push('', '', 'def fit_forecast(hist, fut, params=None):', '    """Fit ' + m.name + ' on one series\' history and forecast the rows of `fut`. Returns (yhat, lo, hi)."""');
@@ -2959,8 +3159,10 @@ study.optimize(lambda trial: cross_val_score(make_model(trial), X, y, cv=5).mean
         '    def objective(trial):', '        try:', '            return backtest(search_space(trial), df)', '        except Exception:  # e.g. an order that will not fit', '            return float("inf")', '');
       L = L.concat(studyLines('minimize', 'backtest MASE').slice(0, -1), ['    with open("params.json", "w") as fh:', '        json.dump(best, fh)', '    return best']);
     }
+    if (rp) L = L.concat(['', ''], rp.body.slice(0, -2));
     L.push('', '', 'def main():', '    df = load(DATA)');
     if (tuned) L.push('    params = PARAMS', '    if TUNE:', '        print(f"Tuning ({FOLDS} backtest folds per series, up to {TUNE_TRIALS} trials):")', '        params = tune(df)');
+    if (rp) L.push('    history = df.dropna(subset=[TARGET])', '    race(history[history[TIME] < np.sort(history[TIME].unique())[-HORIZON:][0]]' + (tuned ? ', params' : '') + ')  # the baseline comes first');
     L.push('    table, skipped = [], 0', '    for key, s in df.groupby(SERIES, sort=False):',
       '        s = s.dropna(subset=[TARGET]) if s[TARGET].notna().sum() > HORIZON else s', '        if len(s) <= HORIZON + max(2 * SEASON, 8):', '            skipped += 1', '            continue',
       '        hist, test = s.iloc[:-HORIZON], s.iloc[-HORIZON:]', '        yhat, lo, hi = fit_forecast(hist, test' + (tuned ? ', params' : '') + ')', '        y, h = test[TARGET].to_numpy(float), hist[TARGET].to_numpy(float)',
