@@ -15,7 +15,10 @@ PARTS = [("model", "Model and kind of question", ("model", "task"), True), ("met
 
 
 def _n(x):
-    return ("%.3g" % x) if abs(x) < 100 else "{:,.0f}".format(x)
+    """A number for a reader: 1,840 or 12.3 or 0.41 (no "{:,}" here: the browser's Python lacks it)."""
+    if abs(x) >= 100:
+        return ("-" if x < 0 else "") + readout._commas(abs(round(x)))
+    return "%.1f" % x if abs(x) >= 10 else "%.2f" % x
 
 
 def results_of(text):
@@ -44,11 +47,11 @@ def results_of(text):
     if "coverage" in m:
         add("Inside the stated range", "%.0f%%" % m["coverage"], ("the aim was %.0f%%" % m["coverage_target"]) if m.get("coverage_target") else "")
     if "holdout_rows" in m:
-        add("Tested on", "%s rows it had not seen" % "{:,.0f}".format(m["holdout_rows"]))
+        add("Tested on", "%s rows it had not seen" % readout._commas(m["holdout_rows"]))
     for g in m.get("groups_checked") or []:
         small = ("too few rows to say: " + ", ".join(g["small"][:4])) if g["small"] else ""
         if g["gap"] is None:
-            groups.append({"label": "%s, %s" % (g["column"], g["what"]), "value": "no comparison", "note": small})
+            groups.append({"label": "%s, %s" % (g["column"], g["what"]), "value": "unclear", "note": small})
         else:
             note = "could be chance" if g.get("chance") else "more than chance explains"
             groups.append({"label": "%s, %s" % (g["column"], g["what"]), "value": "gap of %s%s" % (_n(g["gap"]), " points" if g.get("points") else ""), "note": "; ".join(x for x in ("between " + g.get("between", ""), note, small) if x)})
@@ -108,7 +111,7 @@ class Card(CardTemplate):
         self.token = d.pop("token", "") or ""
         d.pop("fair", None)
         if rows and not d.get("data"):
-            d["data"] = "%s rows" % "{:,}".format(int(rows))
+            d["data"] = "%s rows" % readout._commas(rows)
         self.draft = {k: v for k, v in d.items() if v}
 
     def _load_saved(self, c):

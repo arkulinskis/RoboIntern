@@ -45,7 +45,7 @@ class LifetimeOffer(LifetimeOfferTemplate):
         p = s.get("class_pack") or {}
         self.title_label.text = "The class pack"
         self.price_label.text = "$%s once" % p.get("price")
-        self.price_note.text = "For one instructor. No subscription, no price per student. It does not include lifetime access to the Lab extras."
+        self.price_note.text = "For one instructor. No subscription, no price per student."
         self.feature_label.text, self.feature_label.visible = reason or "", bool(reason)
         self.paid_list.text = "\n".join("+ " + x for x in p.get("paid") or [])
         self.free_head.text = "Free, and complete"

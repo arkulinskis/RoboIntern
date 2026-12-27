@@ -393,8 +393,8 @@
       var bar = '';
       if (z.have && z.need) { var top = Math.max(z.have, z.need[1]) * 1.15, w = function (v) { return Math.max(0.5, Math.min(100, 100 * Math.log(1 + v) / Math.log(1 + top))).toFixed(1); }; bar = '<div class="lb-need" role="img" aria-label="You have ' + RI.xray.fmt(z.have) + '. Asked for: ' + RI.xray.fmt(z.need[0]) + ' to ' + RI.xray.fmt(z.need[1]) + '"><i style="left:' + w(z.need[0]) + '%;right:' + (100 - w(z.need[1])).toFixed(1) + '%"></i><b style="left:' + w(z.have) + '%"></b></div><p class="lb-need-key small muted">' + '<span><b></b>yours: ' + RI.xray.fmt(z.have) + '</span><span><i></i>asked for: ' + RI.xray.fmt(z.need[0]) + ' to ' + RI.xray.fmt(z.need[1]) + ' ' + esc(z.unit) + '</span></p>'; }
       SIZE.innerHTML = '<h2>Is it enough data?</h2><div class="lb-verdict is-' + z.level + '"><p><b>' + esc(z.title) + '.</b> ' + esc(z.text) + '</p>' + bar +
-        (z.tips.length ? '<p>What helps:</p><ul>' + z.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
-        '<details class="lb-more-of"><summary>Where the numbers come from</summary><p>' + esc(z.rule) + '</p>' + (z.source ? '<p>Source: <a href="' + z.source.url + '" target="_blank" rel="noopener">' + esc(z.source.name) + '</a>.</p>' : '') + '</details>';
+        (z.tips && z.tips.length ? '<p>What helps:</p><ul>' + z.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+        (!z.rule && !z.source ? '' : '<details class="lb-more-of"><summary>Where the numbers come from</summary>' + (z.rule ? '<p>' + esc(z.rule) + '</p>' : '') + (z.source ? '<p>Source: <a href="' + z.source.url + '" target="_blank" rel="noopener">' + esc(z.source.name) + '</a>.</p>' : '') + '</details>');
     }
 
     /* The baseline race on the dropped file (RI.race): three small models against the lazy guess, inside the browser. */

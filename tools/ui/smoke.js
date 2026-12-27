@@ -121,6 +121,12 @@
     button(/Try an example/).click();
     await until(() => /usable|majority|Suspiciously|na.ve/.test(($('.anvil-role-rs-verdict-h') || {}).innerText || ''), 'a results verdict', 15000);
     check('#results (example read)', /What it checks/);
+    await open('#classes', /Your class chooses/);
+    await open('#lessons', /One hour/);
+    await open('#lessons/leak', /Slide 1 of/);
+    await open('#challenge', /Your entry/);
+    await open('#card', /One page about your model/);
+    await open('#join/NOSUCHCD', /No class here/);
     await open('#leakhunt', /Leak Hunt/);
     const chip = $('.anvil-role-hunt-chip button');
     if (chip) {
