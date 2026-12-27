@@ -41,7 +41,7 @@ def snippet_meta(r, me):
             "created": C.iso(r["created"]), "updated": C.iso(r["updated"]),
             "starred": bool(r["starred"]), "is_public": bool(r["is_public"]), "cites": int(r["cites"] or 0),
             "tags": list(r["tags"] or []), "notes": (r["notes"] or "")[:240],
-            "author": C.name_of(owner), "mine": me is not None and owner == me, "demo": bool(r["is_demo"]),
+            "author": C.name_of(owner) if me is not None and owner == me else C.public_name(owner), "mine": me is not None and owner == me, "demo": bool(r["is_demo"]),
             "ncols": len(spec.get("columns") or []), "target": Specs.target_of(spec),
             "forked": r["forked_from"] is not None}
 
@@ -53,7 +53,7 @@ def snippet_full(r, me):
              can_delete=me is not None and (r["owner"] == me or C.is_admin(me)))
     src = r["forked_from"]
     if src is not None and (src["is_public"] or (me is not None and src["owner"] == me)):
-        d["forked_from"] = {"id": src.get_id(), "title": src["title"], "author": C.name_of(src["owner"])}
+        d["forked_from"] = {"id": src.get_id(), "title": src["title"], "author": C.public_name(src["owner"])}
     return d
 
 

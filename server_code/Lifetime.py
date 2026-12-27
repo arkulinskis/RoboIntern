@@ -221,6 +221,18 @@ def unlocked(user=None, s=None, was_free=False):
     return any(_active(r, s) for r in app_tables.lifetime_purchases.search(user=user))
 
 
+def has_class_pack(user=None, s=None):
+    """May this person use the class pack (lifetime_config.CLASS_PACK)? True while the gate is off; admins always. The pack is
+    its own purchase: plain lifetime access does not open it. A class pack does include lifetime access (see unlocked())."""
+    s = s or settings()
+    if not gate_on(s):
+        return True
+    user = user if user is not None else anvil.users.get_user()
+    if user is None:
+        return False
+    return C.is_admin(user) or any(r["product"] == "class" and _active(r, s) for r in app_tables.lifetime_purchases.search(user=user))
+
+
 def within_cap(user, name, used):
     """Fair-use caps (lifetime_config.CAPS = {"scans": 20}): True while `used` this month is under the cap.
     No cap, or the gate off, means no limit. Free users get FREE_CAPS (default 0 = paid only)."""
@@ -255,6 +267,9 @@ def lifetime_status():
            "name": app_name(), "paid": list(cfg("PAID", [])), "free": list(cfg("FREE", [])),
            "caps": dict(cfg("CAPS", {})), "test_mode": on and test_mode(),
            "status": row["status"] if row is not None else None, "admin": C.is_admin(user)}
+    pack = cfg("CLASS_PACK", None)
+    if pack:
+        out["class_pack"] = {"price": pack["price"], "paid": list(pack["paid"]), "free": list(pack["free"]), "owned": user is not None and has_class_pack(user, s)}
     if on and C.is_admin(user):
         out["to_review"] = len(app_tables.lifetime_purchases.search(status="held"))
     return out
@@ -288,14 +303,18 @@ def user_from_ref(ref):
 
 
 @anvil.server.callable(require_user=True)
-def lifetime_checkout():
-    """{url}: the Stripe Checkout page for lifetime access."""
+def lifetime_checkout(product=""):
+    """{url}: the Stripe Checkout page for lifetime access, or for the class pack (product="class")."""
     me = C.require_user()
     s = settings()
     if not gate_on(s):
         return C.fail("Everything is free right now, so there is nothing to buy.")
-    if unlocked(me, s):
-        return C.fail("You already have lifetime access.")
+    pack = cfg("CLASS_PACK", None) if product == "class" else None
+    if product and not pack:
+        return C.fail("There is no such offer.")
+    if has_class_pack(me, s) if pack else unlocked(me, s):
+        return C.fail("You already have the class pack." if pack else "You already have lifetime access.")
+    price, label = (pack["price"], "class pack") if pack else (s["price"], "lifetime access")
     origin = (anvil.server.get_app_origin() or "").rstrip("/")
     fields = [("mode", "payment"),
               ("success_url", origin + "/#lifetime/{CHECKOUT_SESSION_ID}"),
@@ -305,15 +324,16 @@ def lifetime_checkout():
               ("payment_method_types[0]", "card"),
               ("line_items[0][quantity]", "1"),
               ("line_items[0][price_data][currency]", s["currency"]),
-              ("line_items[0][price_data][unit_amount]", str(int(round(float(s["price"]) * 100)))),
-              ("line_items[0][price_data][product_data][name]", "%s: lifetime access" % app_name()),
+              ("line_items[0][price_data][unit_amount]", str(int(round(float(price) * 100)))),
+              ("line_items[0][price_data][product_data][name]", "%s: %s" % (app_name(), label)),
               ("line_items[0][price_data][product_data][description]",
-               "One payment, every paid feature, for the life of the product."),
+               pack["line"] if pack else "One payment, every paid feature, for the life of the product."),
               ("payment_intent_data[capture_method]", s["capture"]),
-              ("payment_intent_data[description]", "%s lifetime access" % app_name()),
+              ("payment_intent_data[description]", "%s %s" % (app_name(), label)),
               ("payment_intent_data[metadata][lifetime]", "1"),
               ("payment_intent_data[metadata][user]", user_ref(me)),
               ("metadata[lifetime]", "1"),
+              ("metadata[product]", "class" if pack else ""),
               ("allow_promotion_codes", "true")]
     try:
         r = _stripe("checkout/sessions", fields)
@@ -355,7 +375,7 @@ def _record(session, pi):
     amount = session.get("amount_total") if isinstance(session.get("amount_total"), int) else None
     return _save_once(sid, status, dict(
         user=user, email=email, status=status, amount=amount, currency=C.text(session.get("currency"), 8).upper(),
-        session=sid, payment_intent=C.text((pi or {}).get("id") or session.get("payment_intent"), 120) or None,
+        product="class" if (session.get("metadata") or {}).get("product") == "class" else "", session=sid, payment_intent=C.text((pi or {}).get("id") or session.get("payment_intent"), 120) or None,
         created=C.now(), updated=C.now(), note=None))
 
 
@@ -374,7 +394,7 @@ def lifetime_confirm(session_id):
     row = _record(session, pi)
     if row is None:
         return C.fail("Stripe hasn't confirmed this payment. If you were charged, it will show up soon.")
-    return C.ok(status=row["status"], unlocked=row["status"] in UNLOCKS[settings()["unlock"]])
+    return C.ok(status=row["status"], product=row["product"] or "", unlocked=row["status"] in UNLOCKS[settings()["unlock"]])
 
 
 def _sync(row):
@@ -482,7 +502,7 @@ def _row(r):
     return {"id": r.get_id(), "email": r["email"] or (r["user"]["email"] if r["user"] else ""),
             "status": r["status"], "amount": (r["amount"] or 0) / 100.0, "currency": r["currency"] or "",
             "created": C.iso(r["created"]), "days_left": days_left, "note": r["note"] or "",
-            "payment_intent": r["payment_intent"] or ""}
+            "product": r["product"] or "", "payment_intent": r["payment_intent"] or ""}
 
 
 @anvil.server.callable(require_user=True)
@@ -559,8 +579,8 @@ def admin_lifetime_action(row_id, action):
 
 
 @anvil.server.callable(require_user=True)
-def admin_lifetime_grant(email, note=""):
-    """Give lifetime access for free (a friend, a reviewer, a support case)."""
+def admin_lifetime_grant(email, note="", product=""):
+    """Give lifetime access, or the class pack (product="class"), for free (a friend, a reviewer, a support case)."""
     C.require_admin()
     email = C.text(email, 200).lower()
     if not re.match(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", email, re.I):
@@ -569,6 +589,7 @@ def admin_lifetime_grant(email, note=""):
     if user is None:
         return C.fail("Nobody with that email has an account yet. Ask them to sign up first.")
     row = app_tables.lifetime_purchases.add_row(user=user, email=email, status="granted", amount=0, currency="",
+                                                product="class" if product == "class" else "",
                                                 session=None, payment_intent=None, created=C.now(),
                                                 updated=C.now(), note=C.text(note, 300) or "Given by admin")
     return C.ok(row=_row(row))

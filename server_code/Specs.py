@@ -14,6 +14,8 @@ from . import common as C
 TYPES = ("numeric", "categorical", "datetime", "boolean", "text", "id")
 ROLES = ("feature", "target", "time", "group", "ignore")
 TASKS = ("forecast", "regression", "binary", "multiclass", "anomaly", "cluster")
+MODELS = frozenset("naive linreg ridge lasso enet logreg glm knn svm gp bayesridge nb tree rf extra hgb xgb lgbm catboost qgbm mlp lstm gru tcn transformer arima ets "
+                   "theta prophet var nbeats tft chronos timesfm iforest lof ocsvm robustcov stl kmeans gmm hdbscan agglo".split())  # RI.MODELS in ri-engine.js (test_server checks)
 FREQS = ("H", "D", "W", "M", "Q", "Y")
 ROWS = ("xs", "s", "m", "l", "xl")
 FILES = ("train", "predict", "requirements")

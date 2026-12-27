@@ -12,7 +12,7 @@ import typing
 
 import anvil.server
 import anvil.users
-from anvil.tables import app_tables
+from anvil.tables import TransactionConflict, app_tables
 
 
 def now():
@@ -78,12 +78,19 @@ def name_of(user):
     return user["display_name"] or (user["email"] or "Someone").split("@")[0].capitalize()
 
 
+def public_name(user):
+    """The name strangers may see: the one the person chose. Never made from their email address."""
+    return (user["display_name"] if user is not None else "") or "A member"
+
+
 def row_by_id(table, row_id):
     """get_by_id that returns None for a missing or malformed id (ids come from the browser)."""
     if not isinstance(row_id, str) or not row_id:
         return None
     try:
         return table.get_by_id(row_id)
+    except TransactionConflict:
+        raise   # not a missing row: inside a transaction Anvil must see it and run the whole thing again
     except Exception:
         return None
 

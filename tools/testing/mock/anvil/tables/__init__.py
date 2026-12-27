@@ -223,6 +223,10 @@ class _Tx(object):
     def abort(self): pass
 
 
+class TransactionConflict(Exception):
+    pass
+
+
 def Transaction(relaxed=False):
     return _Tx()
 

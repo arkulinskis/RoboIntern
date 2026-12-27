@@ -16,6 +16,264 @@ db_schema:
     indexes: []
     server: full
     title: App settings
+  challenge_entries:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: week
+      target: challenge_weeks
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: user
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 2
+        width: 200
+      name: name
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: live
+      type: number
+    - admin_ui:
+        order: 4
+        width: 200
+      name: final
+      type: number
+    - admin_ui:
+        order: 5
+        width: 200
+      name: parts
+      type: simpleObject
+    - admin_ui:
+        order: 6
+        width: 200
+      name: clarity
+      type: number
+    - admin_ui:
+        order: 7
+        width: 200
+      name: tries
+      type: number
+    - admin_ui:
+        order: 8
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 9
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Challenge entries
+  challenge_weeks:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: week
+      type: string
+    - admin_ui:
+        order: 1
+        width: 200
+      name: key
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: seed
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: train
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: fresh
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: answers
+      type: simpleObject
+    - admin_ui:
+        order: 6
+        width: 200
+      name: entries
+      type: number
+    - admin_ui:
+        order: 7
+        width: 200
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Challenge weeks
+  class_answers:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: task
+      target: class_tasks
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: member
+      target: class_members
+      type: link_single
+    - admin_ui:
+        order: 2
+        width: 200
+      name: choice
+      type: simpleObject
+    - admin_ui:
+        order: 3
+        width: 200
+      name: reason
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 5
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Class answers
+  class_members:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: klass
+      target: classes
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: name
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: label
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: secret
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: joined
+      type: datetime
+    - admin_ui:
+        order: 5
+        width: 200
+      name: seen
+      type: datetime
+    - admin_ui:
+        order: 6
+        width: 200
+      name: handed_in
+      type: number
+    indexes: []
+    server: full
+    title: Class members
+  class_tasks:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: klass
+      target: classes
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: title
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: note
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: source
+      type: simpleObject
+    - admin_ui:
+        order: 4
+        width: 200
+      name: data
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: closes
+      type: datetime
+    - admin_ui:
+        order: 6
+        width: 200
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Class tasks
+  classes:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: title
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: code
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: joined
+      type: number
+    - admin_ui:
+        order: 4
+        width: 200
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Classes
   datasets:
     client: none
     columns:
@@ -211,9 +469,51 @@ db_schema:
         width: 220
       name: note
       type: string
+    - admin_ui:
+        order: 10
+        width: 110
+      name: product
+      type: string
     indexes: []
     server: full
     title: Lifetime purchases
+  model_cards:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: token
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: data
+      type: simpleObject
+    - admin_ui:
+        order: 3
+        width: 200
+      name: ended
+      type: bool
+    - admin_ui:
+        order: 4
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 5
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Model cards
   snippets:
     client: none
     columns:
