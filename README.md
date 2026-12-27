@@ -76,6 +76,15 @@ lookup dictionary with a code writer. Built on [Anvil](https://anvil.works).
 - **Commons** moderation: unpublish or delete shared listings.
 - **Demo data:** 4 fictional people and 12 shared listings (generated live from their descriptions); remove or reload.
 
+- **Costs, size, race, pick** (in the Lab): the price of each wrong answer picks the metric and the cut-off; a range says whether the
+  rows are enough, with its source; small models race the lazy guess in the browser; the chosen model is explained on your own columns.
+- **Errors by group**: train.py prints error rates per group with uncertainty and marks groups that are too small. It never says "fair".
+- **Classes** (`#classes`, `#class/<id>`, students at `#join/<code>`): same dataset for everybody, choices handed in from the Lab,
+  compared without names after closing. Students need no account. One class of 10 is free; the class pack is a separate one-time price.
+- **Lessons** (`#lessons`): one-hour lessons with slides, a handout and answers (answers only for an instructor with a class).
+- **Weekly challenge** (`#challenge`): one of 12 invented datasets, new rows every Monday, no weekly work.
+- **Model card** (`#card`): one page about a model, printed or behind a private link that can be ended.
+
 ## The generated code
 
 Ten templates in `theme/assets/ri-engine.js`, all run end to end on synthetic data (`tools/testing/codegen`):
@@ -148,10 +157,10 @@ python tools/deploy.py --push "Message"          # deploy: commit + push to GitH
 ```
 theme/assets/ri-engine.js    Atlas + Casebook data, parser, leak check, recommender, code generator, KaTeX helpers (window.RI)
 theme/assets/ri-screens.js   the Lab, the Atlas and the Casebook screens (JavaScript, mounted by Components/Screen)
-client_code/Pages/           Landing, Auth, Notebook, Commons, Snippet, Results, LeakHunt, Profile, Admin (+ Lab/Atlas/Cases hosts)
+client_code/Pages/           Landing, Auth, Notebook, Commons, Snippet, Results, LeakHunt, Classes, ClassRoom, Join, Lessons, Challenge, Card, Profile, Admin (+ Lab/Atlas/Cases hosts)
 client_code/readout.py       Read my results: parse train.py's printout, findings, verdict (pure Python)
 client_code/leakhunt.py      Leak Hunt: the planted-leak bank, the daily puzzle, streaks (pure Python)
-server_code/                 Specs.py (spec cleaning), Notebook.py, Commons.py, DemoData.py + the template modules
+server_code/                 Specs.py (spec cleaning), Notebook.py, Commons.py, Classes.py, Lessons.py, Weekly.py, Cards.py, Teaching.py, Names.py, DemoData.py + the template modules
 tools/testing/codegen/       gen.js + run.py: generate and execute every listing; cases.js checks every Casebook case
                              (check.py runs it) and writes its listings for run.py
 ```

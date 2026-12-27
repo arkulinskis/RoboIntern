@@ -89,6 +89,17 @@ tools/                    check.py, assets.py, build_icons.py, make_icons.py, ui
 - **Restyle:** tokens at the top of app.css (light + dark), fonts in head_html, spinner in theme.css, `LEGAL_THEME` in startup.py.
 - **Icon:** theme/assets/icon.svg, `python -I tools/make_icons.py`, `python tools/assets.py`.
 
+## Classes, lessons, challenge, cards (added 2026-12-26)
+- Server: `Classes.py` (instructor checks with `_mine`, students with a seat {member, key}, only a hash of the key is stored), `Lessons.py`,
+  `Weekly.py`, `Cards.py`, `Teaching.py` (the 12 invented datasets), `Names.py` (made-up names). Client: `Pages/Classes, ClassRoom, Join,
+  Lessons, Challenge, Card`, `Dialogs/NewTask`, `classroom.py`. JavaScript: `ri-judge.js` (size, pick, race, card, helpers for these pages).
+- Into the Lab and back: `classroom.to_lab(...)` sets `RI.labFile` + `RI.labFor`; the Lab's button sets `RI.labChoice` and goes back; `RI.takeChoice()` reads it once.
+- Rules to keep: classmates never see names, reasons or labels; fewer than 3 answers show no counts; no ranking of people in a class;
+  what a person drops in the Lab is never sent. A teacher's own file is the only stored data, behind a tick.
+- Changing a dataset in Teaching.py changes lesson answers: `tools/testing/codegen/lessons.py` compares them with the Lab (part of tools/check.py).
+- New price or limits: `lifetime_config.CLASS_PACK`. `Lifetime.has_class_pack(user)` is the check; the pack includes lifetime access.
+- Browser Python: no `"{:,}"`, `%+.0f` drops the plus, and an annotated local (`m: dict = ...`) is lost to a nested function. Unit tests don't see this: open the page.
+
 ## Gotchas
 
 - **Leak check rules** live in `RI.leaks` (ri-engine.js, after RI.problem): name heuristics only. Guard: no Casebook case or Lab sample may get a `high` line (checked 2026-11-20: none; 15 cases get `check` lines). Dismissals are `st.leakOk` in the Lab draft (browser only, never in the spec).
