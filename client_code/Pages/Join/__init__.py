@@ -20,14 +20,14 @@ class Join(JoinTemplate):
         self.code = "".join(c for c in (args[0] if args else "").upper() if c.isalnum())
         self.name = ""
         self.names = []
-        self.hand_task = None
+        self.hand_task: dict = {}
         self.choice = None
         state.heading(self.title, 1)
         state.heading(self.class_title, 1)
         state.set_control_attr(self.label_box, "maxlength", "40")
         state.set_control_attr(self.reason_box, "maxlength", "600")
         state.acts(self, {"name": self._pick_name, "lab": self._lab, "reason": self._edit})
-        self.seat = classroom.seat(self.code)
+        self.seat: dict = classroom.seat(self.code) or {}
         for part in (self.join_part, self.class_part, self.gone_part, self.hand_part, self.new_part):
             part.visible = False
         if self.seat:
@@ -62,7 +62,7 @@ class Join(JoinTemplate):
     def _pick_name(self, name):
         self.name = name
         self._draw_names()
-        self.dom_nodes["names"].querySelector('[aria-pressed="true"]').focus()
+        state.focus_on(self.dom_nodes["names"])
 
     @handle("other_button", "click")
     def other_button_click(self, **event_args):
@@ -99,7 +99,7 @@ class Join(JoinTemplate):
         r = anvil.server.call("class_student", self.seat)
         if not r.get("ok"):
             classroom.drop(self.seat)
-            self.seat = None
+            self.seat = {}
             state.toast(r["error"], "error")
             self._look()
             return

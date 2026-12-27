@@ -101,7 +101,7 @@ class Challenge(ChallengeTemplate):
     def _pick_name(self, name):
         self.name = name
         self._draw_names()
-        self.dom_nodes["names"].querySelector('[aria-pressed="true"]').focus()
+        state.focus_on(self.dom_nodes["names"])
 
     # ---- the files
     def _files(self):

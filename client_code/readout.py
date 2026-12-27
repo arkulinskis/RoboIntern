@@ -224,16 +224,17 @@ def _groups(t):
     at = t.find("\nErrors by group (")
     if at < 0:
         return []
-    out, cur = [], None
+    out: list = []
+    cur: dict = {}
     for line in t[at + 1:].split("\n")[1:]:
         if not line.strip() or not line.startswith("  "):
             break
         head = re.match(r"^  (\S.*), (wrong answers|missed among real '.*'|false alarms among real '.*'|typical miss|too high.*):$", line)
         if head:
-            cur = {"column": head.group(1), "what": head.group(2), "gap": None, "small": [], "groups": 0}
+            cur = dict(column=head.group(1), what=head.group(2), gap=None, small=[], groups=0)
             out.append(cur)
             continue
-        if cur is None:
+        if not cur:
             continue
         few = re.match(r"^    (.*?)\s+too few rows to say", line)
         if few:

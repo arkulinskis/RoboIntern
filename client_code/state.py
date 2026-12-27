@@ -152,9 +152,16 @@ def acts(form, table):
     def clicked(event):
         el = event.target.closest("[data-act]") if getattr(event.target, "closest", None) else None
         fn = table.get(str(el.getAttribute("data-act"))) if el else None
-        if fn is not None:
+        if el and fn is not None:
             fn(str(el.getAttribute("data-arg") or ""))
     anvil.js.get_dom_node(form).addEventListener("click", anvil.js.report_exceptions(clicked))
+
+
+def focus_on(node):
+    """After redrawing a row of choices: the keyboard stays on the one that is pressed."""
+    el = node.querySelector('[aria-pressed="true"]')
+    if el:
+        el.focus()
 
 
 def feedback():

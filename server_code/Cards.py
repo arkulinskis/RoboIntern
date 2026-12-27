@@ -6,6 +6,7 @@ be ended at any moment. The browser sends only the parts the owner ticked, and n
 """
 import random
 import re
+import typing
 
 import anvil.server
 import anvil.tables as tables
@@ -27,7 +28,7 @@ def clean(d):
         if v:
             out[k] = v
     for k, n in LISTS.items():
-        v = d.get(k) if isinstance(d.get(k), list) else []
+        v: typing.Any = d.get(k) if isinstance(d.get(k), list) else []
         if k in ("results", "groups"):
             v = [{"label": C.text(x.get("label"), 60), "value": C.text(x.get("value"), 60), "note": C.text(x.get("note"), 140)} for x in v[:n] if isinstance(x, dict) and x.get("label")]
         else:
@@ -52,7 +53,7 @@ def card_list():
 
 @tables.in_transaction
 def _add(user_id, data, token):
-    me = app_tables.users.get_by_id(user_id)
+    me: typing.Any = app_tables.users.get_by_id(user_id)
     me["last_seen"] = C.now()   # two clicks at once: the second waits, then counts again
     if len(app_tables.model_cards.search(owner=me)) >= MAX_CARDS:
         return None

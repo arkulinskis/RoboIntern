@@ -30,9 +30,22 @@
       if (!r || !r.snippet) throw new Error('save_snippet: ' + JSON.stringify(r)); ids.push(r.snippet.id);
       if (!i) await UI.api('save_dataset', null, 'Store sales', spec);
     }
+    // a class with one closed task and three students, an entry in the weekly challenge and a model card
+    const k = await UI.api('class_make', 'Statistics 2'), t = await UI.api('class_task_add', k.id, { title: 'Will they come back?', note: 'Pick a model and leave out what does not belong.', source: { kind: 'ours', key: 'gym' }, closes: new Date(Date.now() + 864e5).toISOString() });
+    const code = (await UI.api('class_open', k.id)).code, picks = [['logreg', 12], ['lgbm', 9], ['logreg', 15]];
+    let seat = null;
+    for (const p of picks) {
+      const names = (await UI.api('class_look', code)).names; seat = (await UI.api('class_join', code, names[0], '')).seat;
+      await UI.api('class_hand_in', seat, t.id, { task: 'binary', model: p[0], metric: '', target: '', ignored: [], gain: p[1] }, 'It is easy to explain.');
+    }
+    await UI.api('class_task_time', t.id, null);
+    UI.store.set('ri-classes', JSON.stringify([seat]));
+    const now = await UI.api('challenge_now'), f = await UI.api('challenge_files', 'now'), q = JSON.parse(await RI.quickGuess(f.train, f.new, JSON.stringify(now.data)));
+    await UI.api('challenge_enter', now.week, now.names[0], q.values, { what: 'What the next one will be, guessed from what we know before', column: now.columns[1], why: 'It moves the answer more than the rest', left: 'Nothing, every column is known before', own: now.lazy.error / 2, wrong: 'On days that look like no other day' });
+    const card = await UI.api('card_save', null, { title: 'Bakery demand by store', purpose: 'Says how much to bake tomorrow in each store.', limits: 'Holidays it has never seen.', model: 'LightGBM', task: 'Forecast', data: '1,840 rows', results: [{ label: 'Typical miss', value: '11.8', note: 'the lazy guess misses by 14.6' }] });
     window.UI_READY = false; location.hash = '#cases';   // leave the notebook, so that it draws again with the listings
     await until(() => window.UI_READY, 'cases');
-    window.SEED = { home: '#notebook', listing: '#snippet/' + ids[0] };
+    window.SEED = { home: '#notebook', listing: '#snippet/' + ids[0], class: '#class/' + k.id, join: '#join/' + code, card: '#card/' + card.token };
     return window.SEED;
   } catch (e) {
     return { error: String(e && e.message || e) };

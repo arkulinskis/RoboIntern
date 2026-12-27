@@ -21,6 +21,7 @@ import hmac
 import io
 import random
 import re
+import typing
 
 import anvil.server
 import anvil.tables as tables
@@ -200,7 +201,7 @@ def clean_choice(c, source):
     cols = [str(x) for x in (source.get("columns") or [])]
     gain = c.get("gain")
     gain = max(-999, min(100, int(gain))) if isinstance(gain, (int, float)) and gain == gain and abs(gain) < 1e9 else None
-    ignored = c.get("ignored") if isinstance(c.get("ignored"), list) else []
+    ignored: typing.Any = c.get("ignored") if isinstance(c.get("ignored"), list) else []
     return {"task": c.get("task") if c.get("task") in Specs.TASKS else "", "model": c.get("model") if c.get("model") in Specs.MODELS else "",
             "metric": c.get("metric") if c.get("metric") in METRICS else "", "target": c.get("target") if c.get("target") in cols else "",
             "time": c.get("time") if c.get("time") in cols else "", "group": c.get("group") if c.get("group") in cols else "",
@@ -288,7 +289,7 @@ def results(t, for_teacher):
                groups=count(p.get("group") for p in picks), gains={"low": gains[0], "mid": Teaching.median(gains), "top": gains[-1], "n": len(gains)} if len(gains) >= MIN_SHOWN else None)
     if for_teacher:
         out["who"] = sorted(({"member": r["member"].get_id(), "name": r["member"]["name"], "label": r["member"]["label"] or "", "choice": r["choice"] or {}, "reason": r["reason"] or "",
-                              "updated": C.iso(r["updated"])} for r in rows), key=lambda x: (x["label"] or x["name"]).lower())
+                              "updated": C.iso(r["updated"])} for r in rows), key=lambda x: str(x["label"] or x["name"]).lower())
     return out
 
 
@@ -303,7 +304,7 @@ def class_list():
 
 @tables.in_transaction
 def _make(user_id, title, code, limit):
-    me = app_tables.users.get_by_id(user_id)
+    me: typing.Any = app_tables.users.get_by_id(user_id)
     if app_tables.classes.get(code=code) is not None:
         return None
     me["last_seen"] = C.now()   # two clicks at once: the second waits, then counts again
@@ -443,7 +444,8 @@ def class_task_add(class_id, data):
     closes = _when(data.get("closes"))
     if closes is None:
         return C.fail("Pick a closing time in the future, at most a year from now.")
-    src, text = data.get("source") if isinstance(data.get("source"), dict) else {}, None
+    src: typing.Any = data.get("source") if isinstance(data.get("source"), dict) else {}
+    text: typing.Any = None
     if src.get("kind") == "lesson":
         les = Lessons.BY.get(src.get("slug"))
         if les is None or not Lessons.allowed(les, me):
@@ -469,7 +471,7 @@ def class_task_add(class_id, data):
         text = src["text"]
     else:
         return C.fail("Pick a dataset, or upload one.")
-    title = C.text(data.get("title"), 80) or (Teaching.BY[source["key"]]["title"] if source["kind"] == "ours" else source["name"])
+    title = C.text(data.get("title"), 80) or str(Teaching.BY[source["key"]]["title"] if source["kind"] == "ours" else source["name"])
     t = app_tables.class_tasks.add_row(klass=k, title=title, note=C.text(data.get("note"), 800, multiline=True), source=source, data=text, closes=closes, created=C.now())
     return C.ok(id=t.get_id())
 

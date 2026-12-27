@@ -9,8 +9,8 @@
    Resolves to {ok, log}. Keep log lines ASCII (the Windows console). */
 (async function () {
   /*AXE*/
-  const PUBLIC = ['#landing', '#auth', '#auth/signup'];  // add the app's public pages
-  const MEMBER = ['#home', '#profile'];                  // add every member page
+  const PUBLIC = ['#landing', '#auth', '#lab', '#classes', '#lessons', '#lessons/leak', '#lessons/leak/handout', '#challenge', '#card'];  // add the app's public pages
+  const MEMBER = ['#notebook', '#classes', '#lessons/leak/answers', '#challenge'];                  // add every member page
   const log = [], bad = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function until(fn, what, ms) {
@@ -100,8 +100,17 @@
     type(inputs[0], 'Access Tester'); type(inputs[1], 'a11y' + Date.now() + '@example.com'); type(inputs[2], 'Hb-' + Math.random().toString(36).slice(2) + '-Kq7');
     const box = $('.au-card input[type=checkbox]'); if (box && !box.checked) box.click();
     $$('.anvil-role-btn-block button').find((b) => /Create account/.test(b.textContent)).click();
-    await until(() => location.hash === '#home' && window.UI_READY, 'signed in', 30000);
+    await until(() => location.hash === '#notebook' && window.UI_READY, 'signed in', 30000);
     for (const h of MEMBER) await scan(h);
+    // a class with a student in it: the teacher's page, the student's page, and a shared card
+    const k = await UI.api('class_make', 'Access class'), t = await UI.api('class_task_add', k.id, { source: { kind: 'ours', key: 'gym' }, note: 'Try it.', closes: new Date(Date.now() + 864e5).toISOString() });
+    const code = (await UI.api('class_open', k.id)).code, seat = (await UI.api('class_join', code, (await UI.api('class_look', code)).names[0], 'Seat 1')).seat;
+    await scan('#join/' + code);
+    await UI.api('class_hand_in', seat, t.id, { task: 'binary', model: 'logreg', ignored: [], gain: 10 }, 'Short.');
+    UI.store.set('ri-classes', JSON.stringify([seat])); location.hash = '#lab'; await sleep(1500);
+    await scan('#join/' + code); await UI.api('class_task_time', t.id, null); await scan('#class/' + k.id);
+    const c = await UI.api('card_save', null, { title: 'A card', purpose: 'Says something.', model: 'Ridge', columns: ['a'], results: [{ label: 'x', value: '1', note: 'y' }] });
+    await scan('#card/' + c.token);
     log.push(bad.length ? 'PROBLEMS: ' + bad.join(' | ') : 'PASSED');
     return { ok: !bad.length, log: log };
   } catch (e) {

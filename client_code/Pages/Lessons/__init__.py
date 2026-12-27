@@ -28,7 +28,9 @@ class Lessons(LessonsTemplate):
             self._draw_list()
 
     def _draw_list(self):
-        d = state.call("lesson_list") or {"lessons": [], "gate": False}
+        d = state.call("lesson_list")
+        if not d:
+            return
         self.dom_nodes["list"].innerHTML = "".join(
             '<li><a href="%s"><h2>%s</h2><p>%s</p><p class="muted">One hour. %d slides, a handout, answers, and %s invented rows. %s</p></a></li>' % (
                 router.href("lessons", x["slug"]), esc(x["title"]), esc(x["aim"]), x["slides"], x["data"]["rows"], ("Free." if x["free"] else "Open for you." if x["open"] else "Part of the class pack.") if d["gate"] else "Free right now.")
@@ -55,7 +57,7 @@ class Lessons(LessonsTemplate):
         self.tab = tab
         router.replace("lessons", self.slug, tab)
         self.draw()
-        self.dom_nodes["tabs"].querySelector('[aria-pressed="true"]').focus()
+        state.focus_on(self.dom_nodes["tabs"])
 
     def draw(self):
         self.dom_nodes["tabs"].innerHTML = "".join('<button type="button" class="%s" aria-pressed="%s" data-act="tab" data-arg="%s">%s</button>' % ("on" if k == self.tab else "", "true" if k == self.tab else "false", k, v) for k, v in TABS)
@@ -99,9 +101,9 @@ class Lessons(LessonsTemplate):
     def _show_slide(self, at):
         n = len(self.d["slides"])
         self.at = max(0, min(n - 1, at))
-        slides = self.dom_nodes["body"].querySelectorAll(".ls-slide")
+        nodes = self.dom_nodes["body"].children   # one per slide, in order
         for i in range(n):
-            slides[i].classList.toggle("on", i == self.at)
+            nodes[i].className = "ls-slide on" if i == self.at else "ls-slide"
         self.say_text.text = self.d["slides"][self.at]["say"]
         self.slide_label.text = "Slide %d of %d" % (self.at + 1, n)
         self.before_button.enabled = self.at > 0

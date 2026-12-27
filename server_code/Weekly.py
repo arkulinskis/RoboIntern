@@ -14,6 +14,7 @@ What people write is shown to nobody but themselves; names come from Names.py. A
 import datetime as dt
 import random
 import re
+import typing
 
 import anvil.server
 import anvil.tables as tables
@@ -153,7 +154,7 @@ def checks(p, live):
 
 @tables.in_transaction
 def _enter(week_iso, user_id, name, live, final, parts, clarity):
-    row = app_tables.challenge_weeks.get(week=week_iso)
+    row: typing.Any = app_tables.challenge_weeks.get(week=week_iso)
     row["entries"] = (row["entries"] or 0) + 1   # everybody who enters writes here: two at once run one after the other
     me = app_tables.users.get_by_id(user_id)
     mine = app_tables.challenge_entries.get(week=row, user=me)
