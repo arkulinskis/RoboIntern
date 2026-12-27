@@ -40,7 +40,7 @@ class Landing(LandingTemplate):
         self.faq_free.text = (
             "The Atlas, the Lab, the X-ray and the code are free without an account. A free account adds your notebook "
             "and the Commons." + (" Lifetime access is $%d once: it adds the production pack and as many saved listings "
-                                  "as you like." % lifetime.status()["price"] if gate else ""))
+                                  "as you like. One class of 10 students is free; the class pack for teachers is $%d once." % (lifetime.status()["price"], (lifetime.status().get("class_pack") or {}).get("price") or 0) if gate else ""))
         self.industry_panel.items = m["industries"]
         self.case_panel.items = [ri.js("caseTeaser", c) for c in SHOWCASE]
         self.math_panel.items = [dict(m["models"][s], eq=ri.eq(s)) for s in STRIP]

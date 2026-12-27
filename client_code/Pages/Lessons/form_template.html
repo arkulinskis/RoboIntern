@@ -1,0 +1,47 @@
+<anvil-form layout="RoboIntern.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cw ls">
+      <div anvil:name="list_part">
+        <h1>One hour, one idea, one dataset</h1>
+        <p class="cw-lead">Lessons that are ready to teach: what to say on every slide, a handout to print, and answers with the real numbers.</p>
+        <ol class="ls-list" anvil:dom-node="list"></ol>
+        <p><a class="ui-btn" href="#classes">How a class works</a></p>
+      </div>
+      <div anvil:name="one_part">
+        <div class="ls-head">
+          <a class="cw-back" href="#lessons">All lessons</a>
+          <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+          <anvil-component type="Label" name="aim" prop:role='["cw-lead"]'></anvil-component>
+          <div class="cw-two">
+            <div>
+              <anvil-component type="Label" name="need"></anvil-component>
+              <div class="ui-row ls-acts">
+                <anvil-component type="Button" name="use_button" prop:text="Use it in my class" prop:role='["btn", "btn-primary"]'></anvil-component>
+                <anvil-component type="Button" name="lab_button" prop:text="Open the file in the Lab" prop:role='["btn"]'></anvil-component>
+              </div>
+            </div>
+            <ol class="ls-plan" anvil:dom-node="plan"></ol>
+          </div>
+        </div>
+        <div anvil:name="locked_part" class="cw-note">
+          <p><b>This lesson is part of the class pack.</b> The first lesson is free and complete, so you can see what you get.</p>
+          <div class="ui-row"><anvil-component type="Button" name="pack_button" prop:text="See the class pack" prop:role='["btn", "btn-primary"]'></anvil-component><a class="ui-btn" href="#lessons/leak">Open the free one</a></div>
+        </div>
+        <div anvil:name="open_part">
+          <div class="ls-bar">
+            <div class="ui-seg" role="group" aria-label="Part of the lesson" anvil:dom-node="tabs"></div>
+            <div class="ui-row" anvil:name="slide_nav">
+              <anvil-component type="Button" name="before_button" prop:text="Back" prop:role='["btn", "btn-sm"]'></anvil-component>
+              <anvil-component type="Label" name="slide_label" prop:role='["inline"]'></anvil-component>
+              <anvil-component type="Button" name="after_button" prop:text="Next" prop:role='["btn", "btn-sm", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="full_button" prop:text="Full screen" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+            </div>
+            <anvil-component type="Button" name="print_button" prop:text="Print or save as PDF" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+          </div>
+          <div class="ls-body" anvil:dom-node="body"></div>
+          <div anvil:name="say_box" class="ls-now"><h2>What to say</h2><anvil-component type="Label" name="say_text"></anvil-component></div>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

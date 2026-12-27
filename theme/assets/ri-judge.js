@@ -344,4 +344,68 @@
     if (folds.length < 2) return { few: p.rows };
     return table([['Lazy guess', 'last season again'], ['Last value', 'nothing changes'], ['Average season', 'the mean of the last 4'], ['Straight lines', 'on its own past' + (d.known.length ? ' and what you know ahead' : '')]], folds, false, j.kind, p.rows, { split: 'later ' + f.unit, fc: true });
   }
+
+  /* ------------------------------------------------------------------ for the pages (Python calls these; everything crosses as text) */
+  /* Open a file in the Lab. o = {name, text, target, task, group, for: {title, text, button, back}}: memory only. */
+  RI.openInLab = function (json) {
+    var o = JSON.parse(json), b = new Blob([o.text], { type: 'text/csv' }); b.name = o.name;
+    RI.labFile = { blob: b, preset: { target: o.target, task: o.task, group: o.group } }; RI.labFor = o.for || null; RI.labChoice = null;
+    window.location.hash = 'lab';
+  };
+  RI.isoIn = function (hours) { return new Date(Date.now() + hours * 36e5).toISOString(); };
+  /* <input type="datetime-local"> <-> UTC text, in the reader's own time zone */
+  RI.localIn = function (hours) { var d = new Date(Date.now() + hours * 36e5); d.setMinutes(0, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
+  RI.isoOf = function (local) { var d = new Date(local); return isNaN(d) ? '' : d.toISOString(); };
+  RI.takeChoice = function () { var c = RI.labChoice || ''; RI.labChoice = null; if (c) RI.labFor = null; return c; };
+  RI.takeCard = function () { var c = RI.cardStart || ''; RI.cardStart = null; return c; };
+  RI.saveText = function (name, text) { RI.saveBlob(name, new Blob([text], { type: 'text/plain;charset=utf-8' })); };
+  /* Ask for one file, read it here. Resolves {name, text} as JSON, or '' when nothing was picked. */
+  RI.pickFile = function (accept, limit) {
+    return new Promise(function (ok) {
+      var i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.style.display = 'none'; document.body.appendChild(i);
+      i.addEventListener('cancel', function () { i.remove(); ok(''); });
+      i.addEventListener('change', function () { var f = i.files[0]; i.remove(); if (!f) return ok(''); if (f.size > limit) return ok(JSON.stringify({ name: f.name, big: true })); f.text().then(function (t) { ok(JSON.stringify({ name: f.name, text: t })); }, function () { ok(''); }); });
+      i.click();
+    });
+  };
+  function parsed(text) { var b = new Blob([text], { type: 'text/csv' }); b.name = 'x.csv'; return X.read(b); }
+  /* The columns of a CSV with the first rows, for the "is this safe to hand out" step. JSON {columns, rows, head}. */
+  RI.peek = function (text) { return parsed(text).then(function (p) { return JSON.stringify({ columns: p.head, rows: p.rows, head: p.sample.slice(0, 3) }); }, function (e) { return JSON.stringify({ error: (e && e.message) || 'That file can\'t be read.' }); }); };
+  /* The prediction column of predictions.csv, in file order. JSON {values} or {error}. Only this column leaves the browser. */
+  RI.predictionsOf = function (text) {
+    return parsed(text).then(function (p) {
+      var low = p.head.map(function (h) { return h.toLowerCase(); }), at = low.indexOf('prediction'); if (at < 0) at = low.length === 1 ? 0 : -1;
+      if (at < 0) return JSON.stringify({ error: 'This file has no column called prediction. predict.py writes one.' });
+      return JSON.stringify({ values: p.sample.map(function (r) { return r[at]; }) });
+    }, function (e) { return JSON.stringify({ error: (e && e.message) || 'That file can\'t be read.' }); });
+  };
+  /* A first entry without Python: the better of the two small models, trained here. meta = {target, task, group, cost}. JSON {values, model, error}. */
+  RI.quickGuess = async function (trainText, newText, metaJson) {
+    var meta = JSON.parse(metaJson), p = await parsed(trainText), q = await parsed(newText), s = X.spec(p, { acc: 0.5, interp: 0.25, speed: 0.25 });
+    s.columns.forEach(function (c) { if (c.name === meta.target) c.role = 'target'; else if (c.name === meta.group) { c.role = 'group'; c.type = 'categorical'; } else if (c.role === 'target' || c.role === 'group') c.role = 'feature'; });
+    s.task = meta.task; s.judge = meta.task === 'binary' ? { fp: meta.cost[0], fn: meta.cost[1] } : meta.cost ? { miss: meta.cost[0] > meta.cost[1] ? 'under' : 'over', times: Math.max(meta.cost[0], meta.cost[1]) } : null;
+    X.leaks(p, s).forEach(function (l) { if (l.level === 'high') s.columns.forEach(function (c) { if (c.name === l.col) c.role = 'ignore'; }); });
+    s = RI.cleanSpec(s); var r = await RI.race(p, s), rows = r.rows.filter(function (x) { return x.who === 'Straight lines' || x.who === 'Small trees'; }), best = rows.sort(function (a, b) { return a.mean - b.mean; })[0], kind = best.who === 'Small trees' ? 'trees' : 'line';
+    var cols = s.columns.filter(function (c) { return c.role === 'feature' && c.type !== 'id' && c.type !== 'text'; }), V = {}, W = {}, y = X._.targetOf(p, s).y, idx = [], all = [];
+    if (meta.task === 'binary') { var an = RI.answers(s, p), t = X._.targetOf(p, s); if (t.classes[0] !== an[0]) y = y.map(function (v) { return v === null ? null : 1 - v; }); }
+    cols.forEach(function (c) { V[c.name] = X._.values(p, c.name, c.type); W[c.name] = X._.values(q, c.name, c.type); });
+    y.forEach(function (v, i) { if (v !== null) idx.push(i); }); for (var i = 0; i < q.sample.length; i++) all.push(i);
+    var get = function (n) { return V[n]; }, get2 = function (n) { return W[n]; }, K = meta.task === 'binary' ? 2 : 0, j = RI.judgeOf(s), out;
+    var g = fitMini(kind, cols, get, idx, y, K)(get2, all);
+    if (K) { var cut = j.fp / (j.fp + j.fn); out = g.map(function (v) { return v >= cut ? 'yes' : 'no'; }); }
+    else { var a = idx.filter(function (_, n) { return n % 4; }), b = idx.filter(function (_, n) { return n % 4 === 0; }), h = fitMini(kind, cols, get, a, y, 0)(get, b), sh = j.kind === 'pin' ? quant(b.map(function (n, m) { return y[n] - h[m]; }), j.under / (j.under + j.over)) : 0; out = g.map(function (v) { return Math.round((v + sh) * 1000) / 1000; }); }
+    return JSON.stringify({ values: out, model: kind === 'trees' ? 'small boosted trees' : K ? 'logistic regression' : 'ridge regression', error: Math.round(best.mean * 100) / 100 });
+  };
+
+  /* The one-page model card. d = the fields of server_code/Cards.py; the same page on screen, behind a link and on paper. */
+  RI.cardHtml = function (json) {
+    var d = JSON.parse(json), H = '', p = function (t) { return esc(t).replace(/\n+/g, '<br>'); }, sec = function (h, body) { if (body) H += '<section><h2>' + h + '</h2>' + body + '</section>'; };
+    var facts = [['Model', d.model], ['Question', d.task], ['Predicts', d.target], ['Judged by', d.metric], ['Data', d.data], ['Enough data?', d.size]].filter(function (f) { return f[1]; });
+    H += '<header><h1>' + esc(d.title || 'Your model') + '</h1><p class="mc-lead">' + p(d.purpose || 'One sentence about what it is for.') + '</p></header>';
+    if (facts.length) H += '<dl class="mc-facts">' + facts.map(function (f) { return '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>';
+    var lines = function (a) { return a && a.length ? '<table>' + a.map(function (r) { return '<tr><th scope="row">' + esc(r.label) + '</th><td>' + esc(r.value) + '</td><td>' + esc(r.note) + '</td></tr>'; }).join('') + '</table>' : ''; }, chips = function (a) { return a && a.length ? '<p class="mc-cols">' + a.map(code).join(' ') + '</p>' : ''; };
+    sec('How good is it?', lines(d.results)); sec('What a mistake costs', d.cost ? '<p>' + p(d.cost) + '</p>' : ''); sec('Errors by group', d.groups && d.groups.length ? lines(d.groups) + '<p class="mc-small">A gap is a question, not a verdict. No gap does not prove that the model is fair.</p>' : '');
+    sec('What it looks at', chips(d.columns)); sec('Left out on purpose', chips(d.left_out)); sec('Where it goes wrong', d.limits ? '<p>' + p(d.limits) + '</p>' : ''); sec('Don\'t use it for', d.not_for ? '<p>' + p(d.not_for) + '</p>' : '');
+    return H + '<footer>' + [d.by && 'Written by ' + esc(d.by), d.made && esc(d.made), 'Model card made with RoboIntern'].filter(Boolean).join(' · ') + '</footer>';
+  };
 })();

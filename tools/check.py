@@ -94,6 +94,8 @@ def main():
     # the data X-ray and the generated reading code (tools/testing/codegen/xray.js without arguments: checks only)
     r = run(["node", str(ROOT / "tools" / "testing" / "codegen" / "xray.js")], timeout=300)
     step("data X-ray: " + (r.stdout.strip().splitlines() or ["?"])[-1][:90], r.returncode == 0, (r.stdout + r.stderr)[-3000:])
+    r = run([sys.executable, str(ROOT / "tools" / "testing" / "codegen" / "lessons.py")], timeout=300)
+    step("lessons and challenge: " + (r.stdout.strip().splitlines() or ["?"])[-1][:90], r.returncode == 0, (r.stdout + r.stderr)[-3000:])
     r = run([sys.executable, str(ROOT / "tools" / "testing" / "test_readout.py")], timeout=60)
     step("read my results: " + (r.stdout.strip().splitlines() or ["?"])[-1][:90], r.returncode == 0, (r.stdout + r.stderr)[-3000:])
     r = run(["node", str(ROOT / "tools" / "testing" / "codegen" / "judge.js")], timeout=300)

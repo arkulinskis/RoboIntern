@@ -1,0 +1,57 @@
+<anvil-form layout="RoboIntern.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cw wk">
+      <div class="cw-top">
+        <div>
+          <h1>This week: <span anvil:dom-node="title"></span></h1>
+          <anvil-component type="Label" name="story" prop:role='["cw-lead"]'></anvil-component>
+          <div class="ui-row">
+            <anvil-component type="Button" name="lab_button" prop:text="Open it in the Lab" prop:role='["btn", "btn-primary"]'></anvil-component>
+            <anvil-component type="Button" name="train_button" prop:text="train.csv" prop:role='["btn"]'></anvil-component>
+            <anvil-component type="Button" name="new_button" prop:text="new.csv" prop:role='["btn"]'></anvil-component>
+          </div>
+          <p class="small muted">A new dataset every Monday. The files are ours and free for any use (CC0).</p>
+        </div>
+        <dl class="wk-facts" anvil:dom-node="facts"></dl>
+      </div>
+
+      <div class="wk-cols">
+        <section class="cw-sec">
+          <h2>Your entry</h2>
+          <div anvil:dom-node="mine"></div>
+          <h3>Predictions for new.csv</h3>
+          <div class="ui-row">
+            <anvil-component type="Button" name="file_button" prop:text="Choose predictions.csv" prop:role='["btn"]'></anvil-component>
+            <anvil-component type="Button" name="quick_button" prop:text="Make a first one here" prop:role='["btn"]'></anvil-component>
+          </div>
+          <anvil-component type="Label" name="guess_label" prop:text="predict.py from the Lab writes the file. No Python today? Let this browser train a small model." prop:role='["fine-print"]'></anvil-component>
+          <h3>Explain it to somebody who doesn't write code</h3>
+          <div class="ui-stack">
+            <label class="ui-field"><span>What does it predict?</span><anvil-component type="TextBox" name="what_box" prop:placeholder="How many minutes you will wait for your coffee"></anvil-component></label>
+            <label class="ui-field"><span>The column that matters most</span><anvil-component type="DropDown" name="column_drop"></anvil-component></label>
+            <label class="ui-field"><span>Why does it matter?</span><anvil-component type="TextBox" name="why_box"></anvil-component></label>
+            <label class="ui-field"><span>What did you leave out or check, and why?</span><anvil-component type="TextBox" name="left_box"></anvil-component></label>
+            <label class="ui-field"><span>What error do you expect on the new rows?</span><anvil-component type="TextBox" name="own_box"></anvil-component></label>
+            <label class="ui-field"><span>Where will it be wrong?</span><anvil-component type="TextBox" name="wrong_box"></anvil-component></label>
+            <div><p class="wk-label">Your name on the board</p><div class="cw-names" role="group" aria-label="Made-up names" anvil:dom-node="names"></div></div>
+            <div class="ui-row">
+              <anvil-component type="Button" name="enter_button" prop:text="Enter" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="signin_button" prop:text="Sign in to enter" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="leave_button" prop:text="Take my entry back" prop:role='["btn", "btn-ghost"]'></anvil-component>
+            </div>
+            <p class="small muted">Sent: your predictions, this name and these lines. Nobody else reads the lines.</p>
+          </div>
+        </section>
+        <section class="cw-sec">
+          <h2>The board</h2>
+          <div anvil:dom-node="board"></div>
+          <details class="lb-more-of"><summary>How it is counted</summary>
+            <p>Until Monday the error comes from one half of the new rows. The other half decides at the end, so tuning on the board doesn't help.</p>
+            <p>Same error to two decimals? The clearer explanation goes first. Clear means six yes or no checks: is each part there, in plain words, and was your own estimate close? The checks can't tell whether an explanation is right.</p>
+          </details>
+          <div anvil:name="last_part" class="wk-last"><h2>Last week</h2><div anvil:dom-node="last"></div></div>
+        </section>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

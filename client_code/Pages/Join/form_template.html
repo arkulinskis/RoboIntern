@@ -1,0 +1,65 @@
+<anvil-form layout="RoboIntern.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cw">
+      <div anvil:name="gone_part" class="ui-empty">
+        <h1>No class here</h1>
+        <anvil-component type="Label" name="gone_label"></anvil-component>
+        <a class="ui-btn primary" href="#classes">Type a code</a>
+      </div>
+
+      <div anvil:name="join_part" class="cw-narrow">
+        <p class="muted">You are joining</p>
+        <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+        <anvil-component type="Label" name="full_label" prop:text="This class is full. Tell your teacher." prop:role='["msg-error"]'></anvil-component>
+        <div anvil:name="form_part" class="ui-stack">
+          <div>
+            <h2>Pick a name</h2>
+            <p>Your teacher sees it next to your answers. Your classmates never do.</p>
+            <div class="cw-names" role="group" aria-label="Made-up names" anvil:dom-node="names"></div>
+            <anvil-component type="Button" name="other_button" prop:text="Other names" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+          </div>
+          <label class="ui-field"><span>How does your teacher know it's you? (optional)</span><anvil-component type="TextBox" name="label_box" prop:placeholder="Seat 12, or a first name"></anvil-component></label>
+          <p class="small muted">Only your teacher reads this. No email, please.</p>
+          <div><anvil-component type="Button" name="join_button" prop:text="Join the class" prop:role='["btn", "btn-primary"]'></anvil-component></div>
+          <p class="small muted">We keep your made-up name, that line and the choices you hand in, until you leave or your teacher deletes the class. The data you open stays in this browser.</p>
+        </div>
+        <details class="lb-more-of"><summary>I was here before, on another device</summary>
+          <div class="cw-inline">
+            <label class="ui-field"><span>Your return key</span><anvil-component type="TextBox" name="key_box" prop:placeholder="XXXX-XXXX-XXXX"></anvil-component></label>
+            <anvil-component type="Button" name="back_button" prop:text="Take my seat" prop:role='["btn"]'></anvil-component>
+          </div>
+        </details>
+      </div>
+
+      <div anvil:name="class_part">
+        <anvil-component type="Label" name="class_title" prop:role='["page-title"]'></anvil-component>
+        <anvil-component type="Label" name="who_label" prop:role='["cw-who"]'></anvil-component>
+        <div anvil:name="new_part" class="cw-note">
+          <p><b>Write this down:</b> <code anvil:dom-node="key"></code> brings you back on another device, or when this browser forgets you.</p>
+          <anvil-component type="Button" name="copy_key_button" prop:text="Copy it" prop:role='["btn", "btn-sm"]'></anvil-component>
+        </div>
+        <section anvil:name="hand_part" class="cw-hand">
+          <h2>Hand it in</h2>
+          <anvil-component type="Label" name="hand_title" prop:role='["fine-print"]'></anvil-component>
+          <p anvil:dom-node="choice"></p>
+          <label class="ui-field"><span>Why this one? Only your teacher reads it.</span><anvil-component type="TextArea" name="reason_box"></anvil-component></label>
+          <div class="ui-row">
+            <anvil-component type="Button" name="hand_button" prop:text="Hand in" prop:role='["btn", "btn-primary"]'></anvil-component>
+            <anvil-component type="Button" name="not_yet_button" prop:text="Not yet" prop:role='["btn", "btn-ghost"]'></anvil-component>
+          </div>
+        </section>
+        <section class="cw-sec">
+          <h2>Tasks</h2>
+          <div anvil:dom-node="tasks"></div>
+          <anvil-component type="Label" name="no_tasks" prop:text="Nothing yet. Your teacher will put the first task here." prop:role='["fine-print"]'></anvil-component>
+        </section>
+        <section class="cw-sec">
+          <details class="lb-more-of"><summary>My return key, and leaving</summary>
+            <p>Return key: <code anvil:dom-node="key2"></code></p>
+            <anvil-component type="Button" name="leave_button" prop:text="Leave the class and delete my answers" prop:role='["btn", "btn-sm", "btn-danger"]'></anvil-component>
+          </details>
+        </section>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

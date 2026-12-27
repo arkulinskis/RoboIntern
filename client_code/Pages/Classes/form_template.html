@@ -1,0 +1,59 @@
+<anvil-form layout="RoboIntern.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cw">
+      <div class="cw-top">
+        <div>
+          <h1>Your class chooses. Then it compares.</h1>
+          <p class="cw-lead">Give everybody the same dataset. Each student picks a model, a score and the columns to leave out in the Lab, and hands in the choice. After closing time the class sees what everybody chose, without names.</p>
+        </div>
+        <div class="cw-join">
+          <h2>Join with a code</h2>
+          <p class="muted">No account and no email.</p>
+          <div class="cw-inline">
+            <label class="ui-field"><span>Class code</span><anvil-component type="TextBox" name="code_box" prop:placeholder="ABCD EFGH"></anvil-component></label>
+            <anvil-component type="Button" name="join_button" prop:text="Join" prop:role='["btn", "btn-primary"]'></anvil-component>
+          </div>
+          <div anvil:dom-node="seats_box"><h3>This browser is in</h3><ul class="cw-seats" anvil:dom-node="seats"></ul></div>
+        </div>
+      </div>
+
+      <section class="cw-sec" anvil:name="member_part">
+        <div class="cw-head"><h2>Your classes</h2><anvil-component type="Label" name="room_label" prop:role='["fine-print"]'></anvil-component></div>
+        <ul class="cw-classes" anvil:dom-node="list"></ul>
+        <anvil-component type="Label" name="none_label" prop:text="No class yet. Name one, and you get a code to share." prop:role='["fine-print"]'></anvil-component>
+        <div class="cw-inline">
+          <label class="ui-field"><span>New class</span><anvil-component type="TextBox" name="title_box" prop:placeholder="Statistics 2, spring"></anvil-component></label>
+          <anvil-component type="Button" name="make_button" prop:text="Make the class" prop:role='["btn", "btn-primary"]'></anvil-component>
+        </div>
+      </section>
+      <section class="cw-sec" anvil:name="guest_part">
+        <h2>Start one</h2>
+        <p>Teachers need a free account. Students never do.</p>
+        <a class="ui-btn primary" href="#auth/signup">Create a free account</a>
+      </section>
+
+      <section class="cw-sec cw-two">
+        <div>
+          <h2>Made for a room with teenagers in it</h2>
+          <ul class="cw-list">
+            <li>Students pick a made-up name such as Quiet Otter. A line that tells you who it is can be added, and only you read it.</li>
+            <li>There is no ranking of people, and no student reads what another one wrote.</li>
+            <li>Practice data is invented, or a file you add on purpose. Whatever a student opens in the Lab stays in their browser: only the choice is sent.</li>
+            <li>Delete the class and everything in it is gone. A student can take their own answers back at any time.</li>
+          </ul>
+        </div>
+        <div>
+          <h2>Or take a whole hour</h2>
+          <p>Lessons with slides, a handout and answers, each around one dataset and one idea.</p>
+          <a class="ui-btn" href="#lessons">See the lessons</a>
+        </div>
+      </section>
+
+      <section class="cw-sec">
+        <h2>What it costs</h2>
+        <div class="cw-price" anvil:dom-node="price"></div>
+        <anvil-component type="Button" name="pack_button" prop:text="Get the class pack" prop:role='["btn", "btn-primary"]'></anvil-component>
+      </section>
+    </div>
+  </anvil-block>
+</anvil-form>

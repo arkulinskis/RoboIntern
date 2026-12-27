@@ -137,6 +137,26 @@ def ago(iso):
     return ""
 
 
+def esc(text):
+    """Text for HTML written by a page (dom_nodes[...].innerHTML)."""
+    return str("" if text is None else text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def date_time(iso):
+    """'2 Jan, 14:30' in the reader's own time zone and language."""
+    return str(window.UI.fmtDateTime(iso)) if iso else ""
+
+
+def acts(form, table):
+    """Clicks on <button data-act="name" data-arg="x"> anywhere in a page's own HTML -> table["name"]("x")."""
+    def clicked(event):
+        el = event.target.closest("[data-act]") if getattr(event.target, "closest", None) else None
+        fn = table.get(str(el.getAttribute("data-act"))) if el else None
+        if fn is not None:
+            fn(str(el.getAttribute("data-arg") or ""))
+    anvil.js.get_dom_node(form).addEventListener("click", anvil.js.report_exceptions(clicked))
+
+
 def feedback():
     """Open the Prepsto feedback panel (the app's only feedback channel)."""
     if window.get("Prepsto") and window.Prepsto.open:

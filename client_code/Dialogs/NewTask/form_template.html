@@ -1,0 +1,27 @@
+<div class="ui ri-dlg cw-dlg">
+  <h2 class="dlg-h">New task</h2>
+  <div class="ui-stack">
+    <label class="ui-field"><span>Data</span><anvil-component type="DropDown" name="source_drop"></anvil-component></label>
+    <anvil-component type="Label" name="about_label" prop:role='["fine-print"]'></anvil-component>
+    <div anvil:name="file_part" class="cw-upload">
+      <p><b>Your students will get this file.</b> It is the only data RoboIntern ever stores. Up to 500 KB and 2,000 rows, and nothing about real people: no names, emails, phone numbers or birth dates.</p>
+      <anvil-component type="Button" name="file_button" prop:text="Choose a CSV" prop:role='["btn"]'></anvil-component>
+      <div anvil:name="check_part">
+        <div anvil:dom-node="preview"></div>
+        <div class="cw-pair">
+          <label class="ui-field"><span>Column to predict</span><anvil-component type="DropDown" name="target_drop"></anvil-component></label>
+          <label class="ui-field"><span>The answer is</span><anvil-component type="DropDown" name="task_drop"></anvil-component></label>
+        </div>
+        <anvil-component type="CheckBox" name="sure_box" prop:text="I looked at the rows. There is no real person's data in this file, and I may share it with my class."></anvil-component>
+      </div>
+    </div>
+    <label class="ui-field"><span>Title (empty: the name of the data)</span><anvil-component type="TextBox" name="title_box"></anvil-component></label>
+    <label class="ui-field"><span>What should they do? Your class reads this.</span><anvil-component type="TextArea" name="note_box" prop:placeholder="Find the best model, and leave out what doesn't belong. Say why in one sentence."></anvil-component></label>
+    <label class="ui-field"><span>Closes (your time)</span><input type="datetime-local" anvil:dom-node="closes"></label>
+    <anvil-component type="Label" name="message" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+    <div class="ui-row end">
+      <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn", "btn-ghost"]'></anvil-component>
+      <anvil-component type="Button" name="add_button" prop:text="Give it to the class" prop:role='["btn", "btn-primary"]'></anvil-component>
+    </div>
+  </div>
+</div>

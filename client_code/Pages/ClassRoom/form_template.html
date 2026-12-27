@@ -1,0 +1,39 @@
+<anvil-form layout="RoboIntern.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cw">
+      <div anvil:name="gone_part" class="ui-empty"><h1>This class isn't here</h1><p>It was deleted, or it belongs to another account.</p><a class="ui-btn primary" href="#classes">Your classes</a></div>
+      <div anvil:name="main_part">
+        <a class="cw-back" href="#classes">All your classes</a>
+        <div class="cw-top">
+          <div>
+            <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+            <p class="cw-lead">Write the code on the board, or send the link. Students need nothing else.</p>
+          </div>
+          <div class="cw-join">
+            <h2>Class code</h2>
+            <p class="cw-code" anvil:dom-node="code"></p>
+            <div class="ui-row">
+              <anvil-component type="Button" name="copy_button" prop:text="Copy the link" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="code_button" prop:text="New code" prop:role='["btn", "btn-ghost"]'></anvil-component>
+            </div>
+          </div>
+        </div>
+        <section class="cw-sec">
+          <div class="cw-head"><h2>Tasks</h2><anvil-component type="Button" name="new_button" prop:text="New task" prop:role='["btn", "btn-primary"]'></anvil-component></div>
+          <div anvil:dom-node="tasks"></div>
+          <anvil-component type="Label" name="no_tasks" prop:text="No task yet. Choose one of our datasets, a lesson, or a file of your own." prop:role='["fine-print"]'></anvil-component>
+        </section>
+        <section class="cw-sec">
+          <div class="cw-head"><h2>Students</h2><anvil-component type="Label" name="count_label" prop:role='["fine-print"]'></anvil-component></div>
+          <ul class="cw-members" anvil:dom-node="members"></ul>
+          <anvil-component type="Button" name="more_button" prop:text="Room for more students" prop:role='["btn"]'></anvil-component>
+        </section>
+        <section class="cw-sec">
+          <h2>When the course is over</h2>
+          <p>Delete the class. Tasks, names and answers go with it.</p>
+          <anvil-component type="Button" name="delete_button" prop:text="Delete this class" prop:role='["btn", "btn-danger"]'></anvil-component>
+        </section>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

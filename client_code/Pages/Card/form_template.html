@@ -1,0 +1,49 @@
+<anvil-form layout="RoboIntern.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cw mc">
+      <div anvil:name="gone_part" class="ui-empty"><h1>Nothing here</h1><p>This link has ended, or it was never there.</p><a class="ui-btn primary" href="#lab">Open the Lab</a></div>
+
+      <div anvil:name="view_part">
+        <article class="mc-page" anvil:dom-node="view"></article>
+        <div class="ui-row mc-view-acts">
+          <anvil-component type="Button" name="print2_button" prop:text="Print" prop:role='["btn"]'></anvil-component>
+          <anvil-component type="Button" name="own_button" prop:text="Change it, or end the link" prop:role='["btn"]' prop:visible="false"></anvil-component>
+        </div>
+      </div>
+
+      <div anvil:name="edit_part" class="mc-edit">
+        <div class="mc-form">
+          <h1>One page about your model</h1>
+          <p class="cw-lead">For the person who has to trust it. The page on the right is exactly what they get.</p>
+          <div class="ui-stack">
+            <label class="ui-field"><span>Title</span><anvil-component type="TextBox" name="title_box" prop:placeholder="Will this customer leave?"></anvil-component></label>
+            <label class="ui-field"><span>What is it for?</span><anvil-component type="TextArea" name="purpose_box" prop:placeholder="Helps the support team decide whom to call first."></anvil-component></label>
+            <label class="ui-field"><span>What should nobody use it for?</span><anvil-component type="TextArea" name="not_box" prop:placeholder="Deciding on prices. Customers from before 2024."></anvil-component></label>
+            <label class="ui-field"><span>Where does it go wrong?</span><anvil-component type="TextArea" name="limits_box"></anvil-component></label>
+            <label class="ui-field"><span>Written by (optional)</span><anvil-component type="TextBox" name="by_box"></anvil-component></label>
+            <fieldset class="mc-ticks"><legend>On the card</legend><div anvil:dom-node="parts"></div></fieldset>
+            <details class="lb-more-of"><summary>Add the results from train.py</summary>
+              <label class="ui-field"><span>Paste what train.py printed</span><anvil-component type="TextArea" name="paste_box"></anvil-component></label>
+              <anvil-component type="Button" name="read_button" prop:text="Put the numbers on the card" prop:role='["btn", "btn-sm"]'></anvil-component>
+            </details>
+            <div class="ui-row">
+              <anvil-component type="Button" name="save_button" prop:text="Make a private link" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="signin_button" prop:text="Sign in for a private link" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="print_button" prop:text="Print or save as PDF" prop:role='["btn"]'></anvil-component>
+            </div>
+            <div anvil:name="link_part" class="cw-note">
+              <anvil-component type="Label" name="link_label" prop:role='["mc-link"]'></anvil-component>
+              <div class="ui-row">
+                <anvil-component type="Button" name="copy_button" prop:text="Copy the link" prop:role='["btn", "btn-sm"]'></anvil-component>
+                <anvil-component type="Button" name="end_button" prop:text="End the link" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+              </div>
+            </div>
+            <p class="small muted">Saving sends only this page to us. Never a row of your data.</p>
+          </div>
+          <section anvil:name="list_part" class="cw-sec"><h2>Your cards</h2><ul class="cw-members" anvil:dom-node="cards"></ul></section>
+        </div>
+        <article class="mc-page" aria-label="The card" anvil:dom-node="preview"></article>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

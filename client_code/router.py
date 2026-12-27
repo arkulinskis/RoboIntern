@@ -1,7 +1,8 @@
 """Page addresses: #name/arg1/arg2 -> a page Form (open_form), with sign-in rules.
 
 Same addresses as the JavaScript version (#lab, #atlas/model/lgbm, #cases/retail/<id>, #snippet/<id> ...), so links
-people shared keep working. Added 2026-11-20: #results (Read my results), #leakhunt[/<date>] (Leak Hunt). Links in templates are plain <a href="#lab">; code calls router.go("snippet", id).
+people shared keep working. Added 2026-11-20: #results (Read my results), #leakhunt[/<date>] (Leak Hunt).
+2026-12-26: #classes, #class/<id>, #join/<code>[/<task>], #lessons[/<slug>/<tab>], #challenge, #card[/<token> or /edit/<token>]. Links in templates are plain <a href="#lab">; code calls router.go("snippet", id).
 
     PAGES[name] = (who may open it, browser-tab title)   who: None = anyone, "guest" = signed out only, "user", "admin"
     NAV = the main menu (header + phone tab bar): (page, label, icon, members only).
@@ -24,6 +25,12 @@ PAGES = {
     "snippet": (None, "Listing"),
     "results": (None, "Read my results"),
     "leakhunt": (None, "Leak Hunt"),
+    "classes": (None, "Classes"),
+    "class": ("user", "Your class"),
+    "join": (None, "Class"),
+    "lessons": (None, "Lessons"),
+    "challenge": (None, "Weekly challenge"),
+    "card": (None, "Model card"),
     "profile": ("user", "Your profile"),
     "admin": ("admin", "Admin"),
 }
@@ -71,6 +78,24 @@ def _form(name):
     if name == "leakhunt":
         from .Pages.LeakHunt import LeakHunt
         return LeakHunt
+    if name == "classes":
+        from .Pages.Classes import Classes
+        return Classes
+    if name == "class":
+        from .Pages.ClassRoom import ClassRoom
+        return ClassRoom
+    if name == "join":
+        from .Pages.Join import Join
+        return Join
+    if name == "lessons":
+        from .Pages.Lessons import Lessons
+        return Lessons
+    if name == "challenge":
+        from .Pages.Challenge import Challenge
+        return Challenge
+    if name == "card":
+        from .Pages.Card import Card
+        return Card
     from .Pages.Admin import Admin
     return Admin
 

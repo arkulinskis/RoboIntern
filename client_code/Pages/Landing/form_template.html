@@ -95,6 +95,22 @@
         </div>
       </section>
 
+      <section class="lp-section lp-ground">
+        <div class="ui-wrap nd-split">
+          <div>
+            <h2 class="lp-big">Teach with it</h2>
+            <p class="lp-say">Give your class one dataset and a code to join. Students need no account and no email. Each one hands in a model, a score and what they left out. When time is up, the class compares, without names.</p>
+            <p class="lp-say">There are whole lessons too: slides, a handout to print, and answers with the real numbers.</p>
+            <div class="ui-row"><a class="ui-btn primary" href="#classes">Start a class</a><a class="ui-btn" href="#lessons">See the lessons</a></div>
+          </div>
+          <div class="cw-note">
+            <h3>This week’s dataset</h3>
+            <p>Everybody gets the same invented rows. The lowest error wins the week, and a clear explanation breaks the tie.</p>
+            <a class="ui-btn" href="#challenge">Open the challenge</a>
+          </div>
+        </div>
+      </section>
+
       <section class="lp-section">
         <div class="ui-wrap">
           <div class="lp-head"><h2>The Casebook</h2><anvil-component type="Label" name="cases_lead" prop:role='["lp-head-p"]'></anvil-component></div>
@@ -118,7 +134,7 @@
           <div class="lp-faq">
             <details><summary>Is there a limit to what machine learning can do in my industry?</summary><anvil-component type="Label" name="faq_limit" prop:role='["lp-faq-p"]'></anvil-component></details>
             <details><summary>Does RoboIntern run my data or train anything?</summary><p>No. It’s a lookup dictionary with a code writer. Parsing happens in your browser; you run the Python on your own machine, where your data already is.</p></details>
-            <details><summary>What do you store?</summary><p>Only what you save: listing titles, notes, the code, and the column names, types and roles of your data description. Never the values in your table.</p></details>
+            <details><summary>What do you store?</summary><p>Only what you save: listing titles, notes, the code, and the column names, types and roles of your data description. Never the values in your table. In a class: a made-up name and the choices handed in. A teacher can add a file for the class on purpose, and a model card is stored when you make a link for it.</p></details>
             <details><summary>Which libraries does the code use?</summary><p>pandas and scikit-learn throughout, plus XGBoost, LightGBM, CatBoost, statsmodels, Prophet or PyTorch when the model needs them. requirements.txt lists exactly what to install.</p></details>
             <details><summary>Is the generated code any good?</summary><p>It is careful where it counts: time-ordered splits, group-aware splits when one customer has many rows, a seasonal-naïve benchmark, MASE, lags that never peek at the future, conformal intervals and permutation importance. Listings are run end to end on test data before release. It is still a starting point: read it and tune it.</p></details>
             <details><summary>Is it free?</summary><anvil-component type="Label" name="faq_free" prop:role='["lp-faq-p"]'></anvil-component></details>

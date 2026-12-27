@@ -68,10 +68,11 @@ def badge():
     return "Lifetime" if gate_on() and not unlocked() else ""
 
 
-def offer(feature=None):
+def offer(feature=None, product=""):
+    """product="class": the class pack for instructors (feature is then a whole sentence)."""
     from anvil import alert
     from .Dialogs.LifetimeOffer import LifetimeOffer
-    alert(LifetimeOffer(feature=feature), buttons=[], role="app-dialog")
+    alert(LifetimeOffer(feature=feature, product=product), buttons=[], role="app-dialog")
 
 
 def gate(feature=None, was_free=False):
@@ -96,7 +97,9 @@ def handle_return():
         sid = h[len("#lifetime/"):].split("?")[0]
         r = anvil.server.call("lifetime_confirm", sid)
         if r.get("ok"):
-            if r.get("status") == "paid":
+            if r.get("product") == "class":
+                msg = "Thank you! The class pack is on." if r.get("status") == "paid" else "Thank you! The class pack is on while we check the payment (usually within a day)."
+            elif r.get("status") == "paid":
                 msg = "Thank you! Lifetime access is on."
             elif r.get("unlocked"):
                 msg = "Thank you! Lifetime access is on while we check the payment (usually within a day)."
